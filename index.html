@@ -52,13 +52,19 @@ async function loadEngine(){
  if(!window.FFmpegUtil?.toBlobURL||!window.FFmpegUtil?.fetchFile)throw new Error('FFmpeg helper library failed to load. Refresh and try again.');
  say('Downloading single-thread video engine (no SharedArrayBuffer required)…');
  const {FFmpeg}=window.FFmpegWASM, {toBlobURL}=window.FFmpegUtil;
- const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
- const coreURL=await toBlobURL(`${base}/ffmpeg-core.js`,'text/javascript');
- const wasmURL=await toBlobURL(`${base}/ffmpeg-core.wasm`,'application/wasm');
+ const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+ const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd';
+ const [coreURL,wasmURL,classWorkerURL]=await Promise.all([
+   toBlobURL(`${coreBase}/ffmpeg-core.js`,'text/javascript'),
+   toBlobURL(`${coreBase}/ffmpeg-core.wasm`,'application/wasm'),
+   toBlobURL(`${ffmpegBase}/814.ffmpeg.js`,'text/javascript')
+ ]);
  ffmpeg=new FFmpeg();
  ffmpeg.on('progress',({progress})=>prog(Math.max(2,Math.round(progress*100))));
  ffmpeg.on('log',({message})=>{if(message)console.debug('[ffmpeg]',message)});
- await ffmpeg.load({coreURL,wasmURL});
+ // classWorkerURL makes the FFmpeg API worker a same-origin blob worker,
+ // avoiding the browser's cross-origin Worker constructor rejection.
+ await ffmpeg.load({coreURL,wasmURL,classWorkerURL});
 }
 gen.addEventListener('click',async()=>{
  if(!source)return;
