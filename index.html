@@ -114,12 +114,23 @@ function renderSuggestions(){
 }
 $('findBtn').addEventListener('click',findHighlights);
 async function loadFFmpeg(){
- if(ffmpeg)return ffmpeg;
+ if(ffmpeg?.loaded)return ffmpeg;
+ // Do not cache a half-initialised instance: if CDN/core loading fails, a retry
+ // must create a fresh FFmpeg instance instead of calling writeFile on an
+ // unloaded worker (which produces "ffmpeg is not loaded").
+ ffmpeg=null;
  $('exportStatus').textContent='Loading FFmpeg browser engine (first use, about 30 MB)…';
- const {FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
- const {toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
- ffmpeg=new FFmpeg();const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
- await ffmpeg.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});return ffmpeg;
+ try{
+  const {FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+  const {toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
+  const instance=new FFmpeg();
+  const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+  const coreURL=await toBlobURL(base+'/ffmpeg-core.js','text/javascript');
+  const wasmURL=await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm');
+  await instance.load({coreURL,wasmURL});
+  if(!instance.loaded)throw Error('FFmpeg initialisation finished but the engine is not ready.');
+  ffmpeg=instance;logActivity('FFmpeg engine loaded and ready');return ffmpeg;
+ }catch(e){ffmpeg=null;throw Error('Could not initialise FFmpeg WebAssembly: '+(e?.message||e)+'. Check that jsDelivr is accessible, then retry.')}
 }
 $('exportBtn').addEventListener('click',async()=>{
  if(busy||!file)return;const chosen=suggestions.filter(s=>s.approve?.checked);if(!chosen.length){$('exportStatus').textContent='Approve at least one Short first.';return}
