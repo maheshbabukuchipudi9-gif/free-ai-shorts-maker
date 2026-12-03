@@ -53,7 +53,7 @@ function updatePlayhead(){if(Number.isFinite(player.duration)){$('liveTime').tex
 const fmt=t=>{t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')};
 fileInput.addEventListener('change',async()=>{
  file=fileInput.files?.[0]||null;$('analyseBtn').disabled=!file;$('findBtn').disabled=true;$('exportBtn').disabled=true;transcriptChunks=[];suggestions=[];$('transcript').textContent='Your recognised speech will appear here.';$('results').innerHTML='<div class="empty">AI-suggested moments will appear here after analysis.</div>';
- if(objectUrl)URL.revokeObjectURL(objectUrl);if(!file)return;objectUrl=URL.createObjectURL(file);player.src=objectUrl;player.load();stage(1,'Video loaded and ready');$('fileInfo').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB';$('playbackInfo').textContent='Loaded: '+file.name;setStage(1,'Video loaded — ready for AI analysis');
+ if(objectUrl)URL.revokeObjectURL(objectUrl);if(!file)return;objectUrl=URL.createObjectURL(file);player.src=objectUrl;player.load();setStage(1,'Video loaded and ready');$('fileInfo').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB';$('playbackInfo').textContent='Loaded: '+file.name;setStage(1,'Video loaded — ready for AI analysis');
  try{await new Promise((res,rej)=>{player.onloadedmetadata=res;player.onerror=()=>rej(Error('Browser cannot read this video.'))});$('fileInfo').textContent+=' · '+fmt(player.duration);say('Video ready. Start AI analysis.')}catch(e){say(e.message);$('analyseBtn').disabled=true}
 });
 function resample(input,fromRate,toRate){if(fromRate===toRate)return input;const ratio=fromRate/toRate,len=Math.floor(input.length/ratio),out=new Float32Array(len);for(let i=0;i<len;i++){const pos=i*ratio,idx=Math.floor(pos),frac=pos-idx;out[i]=(input[idx]||0)*(1-frac)+(input[idx+1]||0)*frac}return out}
@@ -94,13 +94,13 @@ async function analyse(){
   transcriptChunks.sort((x,y)=>x.start-y.start);
   const joined=transcriptChunks.map(x=>x.text).join(' '),tel=(joined.match(/[\u0C00-\u0C7F]/g)||[]).length,latin=(joined.match(/[A-Za-z]/g)||[]).length;
   $('language').textContent=tel&&latin?'Telugu + English / mixed speech (detected from script)':tel?'Telugu script detected':'English/Latin script detected. Verify the transcript.';
-  $('findBtn').disabled=false;prog(100);stage(3,'Speech recognition complete');say('Transcription complete. Review the transcript, then find important moments.');
+  $('findBtn').disabled=false;prog(100);setStage(3,'Speech recognition complete');say('Transcription complete. Review the transcript, then find important moments.');
  }catch(e){console.error(e);say('Analysis stopped: '+e.message)}finally{busy=false;$('analyseBtn').disabled=!file}
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('analyseBtn').addEventListener('click',analyse);
 function findHighlights(){
- stage(3,'Scoring transcript and selecting moments');
+ setStage(3,'Scoring transcript and selecting moments');
  const min=Number($('minLen').value),max=Number($('maxLen').value),limit=Number($('maxClips').value);
  // Rank transcript windows using sentence emphasis, question/exclamation marks,
  // repeated emphasis terms, and transcript density. These are suggestions, not claims of human-level semantic judgement.
@@ -137,7 +137,7 @@ $('exportBtn').addEventListener('click',async()=>{
  if(busy||!file)return;const chosen=suggestions.filter(s=>s.approve?.checked);if(!chosen.length){$('exportStatus').textContent='Approve at least one Short first.';return}
  busy=true;$('exportBtn').disabled=true;
  try{
-  setStage(4,'Loading MP4 encoder');stage(4,'Loading MP4 encoder');const f=await loadFFmpeg();$('exportStatus').textContent='Preparing source video for MP4 export…';logActivity('Loading FFmpeg WebAssembly encoder');
+  setStage(4,'Loading MP4 encoder');setStage(4,'Loading MP4 encoder');const f=await loadFFmpeg();$('exportStatus').textContent='Preparing source video for MP4 export…';logActivity('Loading FFmpeg WebAssembly encoder');
   // FFmpeg.wasm needs the source bytes in its virtual filesystem. This can exceed
   // browser memory for multi-gigabyte files; fail clearly rather than output WebM.
   $('phaseTitle').textContent='Copying source video into browser memory';logActivity('Reading source file into browser memory');logActivity('Reading source file into browser memory');const bytes=new Uint8Array(await file.arrayBuffer());await f.writeFile('source_input',bytes);logActivity('Source file ready for encoding');logActivity('Source file ready for MP4 encoding');
