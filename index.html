@@ -113,9 +113,12 @@ async function recordOne(start,duration,index,total){
  const recorder=new MediaRecorder(combined,{mimeType:mime,videoBitsPerSecond:6500000,audioBitsPerSecond:128000});
  const chunks=[];
  const stopped=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};recorder.onerror=e=>reject(e.error||new Error('Recording failed.'));recorder.onstop=()=>resolve()});
- drawFrame();recorder.start(1000);
  say(`Recording Short ${index} of ${total}. It takes about ${Math.ceil(duration)} seconds per clip.`);
+ // Start playback before the canvas render loop. Otherwise drawFrame sees a
+ // paused video and captures only one still frame while the audio keeps playing.
  await sourceVideo.play();
+ drawFrame();
+ recorder.start(1000);
  const endAt=start+duration;
  await new Promise((resolve,reject)=>{
   const tick=()=>{
