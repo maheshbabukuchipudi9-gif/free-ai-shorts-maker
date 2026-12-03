@@ -68,7 +68,7 @@ async function analyse(){
   logActivity('Reading selected video for local audio extraction');
   const bytes=new Uint8Array(await file.arrayBuffer());
   await f.writeFile('analysis_source',bytes);
-  f.on('progress',({progress})=>{if(Number.isFinite(progress)){prog(progress*35);$('phaseTitle').textContent='Extracting audio · '+Math.round(progress*100)+'%'}});
+  f.on('progress',({progress})=>{if(Number.isFinite(progress)){const pct=Math.max(0,Math.min(100,progress*100));prog(pct*0.35);$('phaseTitle').textContent='Extracting audio · '+Math.round(pct)+'%'}});
   logActivity('Demuxing video audio to 16 kHz mono PCM');
   await f.exec(['-i','analysis_source','-vn','-ac','1','-ar','16000','-f','f32le','analysis_audio.raw']);
   const raw=await f.readFile('analysis_audio.raw');
@@ -148,7 +148,7 @@ async function encodeShort(s,index,f){
  const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');
  const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';
  await f.writeFile(sub,new TextEncoder().encode(srt));
- const code=await f.exec(['-y','-ss',String(start),'-i','source_input','-t',String(end-start),'-map','0:v:0','-map','0:a:0?','-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles='+sub+':force_style=FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=140','-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','-f','mp4',name]);
+ const code=await f.exec(['-y','-ss',String(start),'-i','source_input','-t',String(end-start),'-map','0:v:0','-map','0:a:0?','-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles='+sub+':force_style=FontName=Arial\\,FontSize=22\\,PrimaryColour=&H00FFFFFF\\,OutlineColour=&H00000000\\,BorderStyle=1\\,Outline=2\\,Alignment=2\\,MarginV=140','-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','-f','mp4',name]);
  if(code!==0)throw Error('FFmpeg failed to render Short '+(index+1)+'.');
  const data=await f.readFile(name);
  if(!data||data.length<2048||String.fromCharCode(...data.slice(4,8))!=='ftyp')throw Error('Short '+(index+1)+' did not produce a valid MP4.');
