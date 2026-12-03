@@ -1,106 +1,167 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free AI Shorts Maker</title>
 <style>
 :root{--bg:#0b1020;--panel:#141c31;--text:#eef3ff;--muted:#a8b4cc;--line:#2b3958;--accent:#7c8cff;--green:#35c98b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0%,#18254a 0,#0b1020 42%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif}
-.wrap{max-width:1180px;margin:auto;padding:28px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#8d75ff,#36c8c0);display:grid;place-items:center;font-size:23px}h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px}.pill{border:1px solid #276b55;color:#8af0c0;background:#12372d;padding:6px 11px;border-radius:99px;font-size:12px}
-.layout{display:grid;grid-template-columns:370px 1fr;gap:18px}.panel{background:rgba(20,28,49,.94);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 50px #0003}h2{font-size:17px;margin:0 0 15px}.field{margin:14px 0}.field label{display:block;font-weight:650;margin-bottom:7px}.hint{font-size:12px;color:var(--muted);margin-top:5px}input[type=file],input[type=text],select,input[type=number]{width:100%;background:#0d1528;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px}input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}button{border:0;border-radius:11px;padding:11px 15px;background:var(--accent);color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#263451}.success{background:#176044}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.progress{height:9px;background:#0b1324;border-radius:20px;overflow:hidden;margin:10px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,#7c8cff,#35c98b);transition:width .2s}.status{font-size:13px;color:var(--muted);min-height:22px}.notice{background:#302a19;border:1px solid #66542a;color:#f4dca0;padding:12px;border-radius:12px;font-size:12px;margin-top:14px}.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:13px}.empty{border:1px dashed #405071;border-radius:14px;padding:35px 20px;text-align:center;color:var(--muted)}.clip{background:#0d1528;border:1px solid var(--line);border-radius:14px;padding:12px}.clip video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#050810;border-radius:9px}.clip h3{font-size:14px;margin:9px 0 4px}.clip .actions{margin-top:10px}.clip button{font-size:12px;padding:8px 10px}.toggle{display:flex;align-items:center;gap:9px}.hidden{display:none!important}footer{color:var(--muted);font-size:12px;margin-top:20px}@media(max-width:850px){.layout{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+.wrap{max-width:1200px;margin:auto;padding:28px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#8d75ff,#36c8c0);display:grid;place-items:center;font-size:23px}h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px}.pill{border:1px solid #276b55;color:#8af0c0;background:#12372d;padding:6px 11px;border-radius:99px;font-size:12px}
+.layout{display:grid;grid-template-columns:380px 1fr;gap:18px}.panel{background:rgba(20,28,49,.94);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 50px #0003}h2{font-size:17px;margin:0 0 15px}.field{margin:14px 0}.field label{display:block;font-weight:650;margin-bottom:7px}.hint{font-size:12px;color:var(--muted);margin-top:5px}input[type=file],input[type=text],select,input[type=number]{width:100%;background:#0d1528;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px}input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}button{border:0;border-radius:11px;padding:11px 15px;background:var(--accent);color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#263451}.success{background:#176044}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.progress{height:9px;background:#0b1324;border-radius:20px;overflow:hidden;margin:10px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,#7c8cff,#35c98b);transition:width .2s}.status{font-size:13px;color:var(--muted);min-height:22px}.notice{background:#302a19;border:1px solid #66542a;color:#f4dca0;padding:12px;border-radius:12px;font-size:12px;margin-top:14px}.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:13px}.empty{border:1px dashed #405071;border-radius:14px;padding:35px 20px;text-align:center;color:var(--muted)}.clip{background:#0d1528;border:1px solid var(--line);border-radius:14px;padding:12px}.clip video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#050810;border-radius:9px}.clip h3{font-size:14px;margin:9px 0 4px}.clip .actions{margin-top:10px}.clip button{font-size:12px;padding:8px 10px}.toggle{display:flex;align-items:center;gap:9px}.hidden{display:none!important}footer{color:var(--muted);font-size:12px;margin-top:20px}.meter{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
 </style>
-<!-- FFmpeg 0.12 UMD browser builds; uses the single-thread core so SharedArrayBuffer is not required. -->
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
 </head>
 <body>
 <div class="wrap">
-<header class="top"><div class="brand"><div class="logo">✂</div><div><h1>AI Shorts Maker</h1><div class="sub">Private, browser-based video cutting · Free starter version</div></div></div><span class="pill">No account · No upload to a server</span></header>
+<header class="top"><div class="brand"><div class="logo">✂</div><div><h1>AI Shorts Maker</h1><div class="sub">Browser-native video cutter · Free starter version</div></div></div><span class="pill">No account · No upload · No FFmpeg dependency</span></header>
 <div class="layout">
 <section class="panel">
 <h2>1. Upload your video</h2>
-<div class="field"><label for="videoFile">Choose a video file</label><input id="videoFile" type="file" accept="video/*,.mkv,.mov,.mp4"><div class="hint" id="fileInfo">MP4 is recommended for the first test.</div></div>
-<div class="field"><label for="clipLength">Short duration</label><select id="clipLength"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60" selected>60 seconds</option><option value="90">90 seconds</option></select><div class="hint">This starter creates consecutive clips, not AI-selected highlights.</div></div>
+<div class="field"><label for="videoFile">Choose a video file</label><input id="videoFile" type="file" accept="video/*"><div class="hint" id="fileInfo">MP4 with H.264/AAC is recommended.</div></div>
+<div class="field"><label for="clipLength">Short duration</label><select id="clipLength"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60" selected>60 seconds</option><option value="90">90 seconds</option></select><div class="hint">Creates consecutive clips from the selected start time. AI highlight detection is not included yet.</div></div>
 <div class="field"><label for="startAt">Start from (seconds)</label><input id="startAt" type="number" min="0" value="0"></div>
 <div class="field"><label for="maxClips">Maximum clips to create</label><select id="maxClips"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>20</option></select></div>
-<div class="field"><label for="quality">Export quality</label><select id="quality"><option value="23">1080p · Standard quality</option><option value="20">1080p · Higher quality (larger files)</option><option value="26">1080p · Smaller files</option></select></div>
+<div class="field"><label for="fitMode">Vertical framing</label><select id="fitMode"><option value="fill" selected>Fill screen (crop sides/top)</option><option value="fit">Fit full video (may show bars)</option></select></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-<h2>2. Captions</h2><div class="field toggle"><input id="captionsOn" type="checkbox"><label for="captionsOn" style="margin:0">Add captions to the Shorts</label></div>
-<div id="captionOptions" class="hidden"><div class="field"><label for="captionText">Caption text</label><input id="captionText" type="text" placeholder="Enter caption text"></div><div class="field"><label for="captionStyle">Caption style</label><select id="captionStyle"><option value="classic">Classic white with black outline</option><option value="yellow">Highlighted yellow</option><option value="cyan">Creator cyan</option></select></div><div class="hint">Manual caption text only in this starter; automatic speech transcription is not included yet.</div></div>
-<div class="actions"><button id="generateBtn" disabled>Generate Shorts</button><button class="secondary" id="resetBtn">Reset</button></div><div class="progress"><div class="bar" id="progressBar"></div></div><div class="status" id="status">Choose a video to begin.</div>
-<div class="notice"><b>Large-file warning:</b> Start with an MP4 under 200 MB. Browser memory and WebAssembly limits may prevent 1–2 GB videos from processing. Keep this tab open.</div>
+<h2>2. Captions</h2>
+<div class="field toggle"><input id="captionsOn" type="checkbox"><label for="captionsOn" style="margin:0">Add captions to the Shorts</label></div>
+<div id="captionOptions" class="hidden">
+<div class="field"><label for="captionText">Caption text</label><input id="captionText" type="text" placeholder="Enter caption text"></div>
+<div class="field"><label for="captionStyle">Caption style</label><select id="captionStyle"><option value="classic">Classic white with dark outline</option><option value="yellow">Highlighted yellow</option><option value="cyan">Creator cyan</option></select></div>
+<div class="hint">Manual caption text is burned into the video. Automatic Telugu/English speech transcription will be a later feature.</div>
+</div>
+<div class="actions"><button id="generateBtn" disabled>Generate Shorts</button><button class="secondary" id="resetBtn">Reset</button></div>
+<div class="progress"><div class="bar" id="progressBar"></div></div><div class="status" id="status">Choose a video to begin.</div>
+<div class="notice"><b>Important:</b> This version uses your browser's built-in video playback and recording, not FFmpeg. It exports WebM files (not MP4) and records at real-time speed. Start with a short video under 200 MB. Large 1–2 GB files may exceed browser memory or recording limits.</div>
 </section>
-<section class="panel"><h2>3. Review your generated Shorts</h2><div class="sub" style="margin:-8px 0 15px">Preview each clip and download individually.</div><div id="results" class="results"><div class="empty" style="grid-column:1/-1">Your generated Shorts will appear here.</div></div><footer>Video processing runs locally in your browser. FFmpeg engine files are downloaded from a public CDN; your selected video is not uploaded to a processing server.</footer></section>
-</div></div>
+<section class="panel">
+<h2>3. Review your generated Shorts</h2><div class="sub" style="margin:-8px 0 15px">Preview each clip, approve or reject it, then download approved clips individually.</div>
+<div id="results" class="results"><div class="empty" style="grid-column:1/-1">Your generated Shorts will appear here.</div></div>
+<footer>Your selected video stays in this browser tab. The application does not upload it to a video-processing server. The browser records the clips locally as WebM.</footer>
+</section>
+</div>
+<video id="sourceVideo" playsinline preload="metadata" style="position:fixed;left:-9999px;width:2px;height:2px;opacity:.01"></video>
+<canvas id="renderCanvas" width="1080" height="1920" style="display:none"></canvas>
+</div>
 <script>
 (() => {
 'use strict';
-const $=id=>document.getElementById(id), fileInput=$('videoFile'), gen=$('generateBtn');
-let ffmpeg=null, source=null, outputs=[];
-function say(s){$('status').textContent=s} function prog(n){$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%'}
-function safeName(n){return n.replace(/[^a-z0-9._-]/gi,'_').slice(0,70)||'input.mp4'}
-function srtTime(n){const ms=Math.floor((n%1)*1000),t=Math.floor(n),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')},${String(ms).padStart(3,'0')}`}
-function style(k){if(k==='yellow')return 'FontName=Arial,FontSize=25,PrimaryColour=&H0000D7FF,OutlineColour=&H00000000,Outline=3,Alignment=2,MarginV=70';if(k==='cyan')return 'FontName=Arial,FontSize=25,PrimaryColour=&H00FFFF00,OutlineColour=&H00000000,Outline=3,Alignment=2,MarginV=70';return 'FontName=Arial,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=3,Alignment=2,MarginV=70'}
-function clear(){outputs.forEach(o=>URL.revokeObjectURL(o.url));outputs=[];$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Your generated Shorts will appear here.</div>'}
-function add(blob,i,dur){const url=URL.createObjectURL(blob),id='short-'+i;outputs.push({id,url,approved:true});const card=document.createElement('article');card.className='clip';const v=document.createElement('video');v.src=url;v.controls=true;v.playsInline=true;const h=document.createElement('h3');h.textContent=`Short ${i} · ${dur}s`;const label=document.createElement('label');label.className='toggle';const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.onchange=()=>{const o=outputs.find(x=>x.id===id);if(o)o.approved=cb.checked};label.append(cb,document.createTextNode(' Approve this Short'));const actions=document.createElement('div');actions.className='actions';const b=document.createElement('button');b.className='success';b.textContent='Download MP4';b.onclick=()=>{const a=document.createElement('a');a.href=url;a.download=id+'.mp4';a.click()};actions.append(b);card.append(v,h,label,actions);$('results').append(card)}
-fileInput.addEventListener('change',()=>{source=fileInput.files?.[0]||null;gen.disabled=!source;$('fileInfo').textContent=source?`${source.name} · ${(source.size/1048576).toFixed(1)} MB`:'MP4 is recommended for the first test.';say(source?'Video selected. Ready to generate.':'Choose a video to begin.')});
-$('captionsOn').addEventListener('change',e=>$('captionOptions').classList.toggle('hidden',!e.target.checked));
-$('resetBtn').addEventListener('click',()=>{if(gen.dataset.running==='1')return;clear();fileInput.value='';source=null;gen.disabled=true;prog(0);say('Choose a video to begin.');$('fileInfo').textContent='MP4 is recommended for the first test.'});
-async function loadEngine(){
- if(ffmpeg)return;
- if(!window.FFmpegWASM?.FFmpeg)throw new Error('FFmpeg wrapper failed to load. Check your internet connection and refresh.');
- if(!window.FFmpegUtil?.toBlobURL||!window.FFmpegUtil?.fetchFile)throw new Error('FFmpeg helper library failed to load. Refresh and try again.');
- say('Downloading single-thread video engine (no SharedArrayBuffer required)…');
- const {FFmpeg}=window.FFmpegWASM, {toBlobURL}=window.FFmpegUtil;
- const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
- const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd';
- const [coreURL,wasmURL,classWorkerURL]=await Promise.all([
-   toBlobURL(`${coreBase}/ffmpeg-core.js`,'text/javascript'),
-   toBlobURL(`${coreBase}/ffmpeg-core.wasm`,'application/wasm'),
-   toBlobURL(`${ffmpegBase}/814.ffmpeg.js`,'text/javascript')
- ]);
- ffmpeg=new FFmpeg();
- ffmpeg.on('progress',({progress})=>prog(Math.max(2,Math.round(progress*100))));
- ffmpeg.on('log',({message})=>{if(message)console.debug('[ffmpeg]',message)});
- // classWorkerURL makes the FFmpeg API worker a same-origin blob worker,
- // avoiding the browser's cross-origin Worker constructor rejection.
- await ffmpeg.load({coreURL,wasmURL,classWorkerURL});
-}
-gen.addEventListener('click',async()=>{
- if(!source)return;
- if(source.size>350*1048576&&!confirm('This video is over 350 MB. It may exceed browser memory limits. Continue?'))return;
- gen.disabled=true;gen.dataset.running='1';clear();prog(1);
- let inputName='';
- try{
- await loadEngine();
- const {fetchFile}=window.FFmpegUtil;
- inputName=safeName(source.name);
- say('Reading video into browser memory…');
- await ffmpeg.writeFile(inputName,await fetchFile(source));
- const temp=URL.createObjectURL(source);
- const duration=await new Promise((resolve,reject)=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>resolve(v.duration);v.onerror=()=>reject(new Error('Cannot read this video. Try MP4 with H.264 video and AAC audio.'));v.src=temp});
- URL.revokeObjectURL(temp);
- const length=Number($('clipLength').value),start=Math.max(0,Number($('startAt').value)||0),max=Number($('maxClips').value);
- if(start>=duration)throw new Error('Start time is beyond video duration.');
- const total=Math.min(max,Math.ceil((duration-start)/length));
- const captions=$('captionsOn').checked,text=$('captionText').value.trim();
- if(captions&&!text)throw new Error('Enter caption text or switch captions off.');
- $('results').innerHTML='';
- for(let i=0;i<total;i++){
-  const at=start+i*length,dur=Math.min(length,duration-at),out=`short_${i+1}.mp4`;
-  say(`Creating Short ${i+1} of ${total}… keep this tab open.`);
-  const vf='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920';
-  const args=['-ss',String(at),'-i',inputName,'-t',String(dur),'-vf',vf,'-r','30','-c:v','libx264','-preset','ultrafast','-crf',$('quality').value,'-c:a','aac','-b:a','128k','-movflags','+faststart'];
-  if(captions){const srt=`captions_${i+1}.srt`;await ffmpeg.writeFile(srt,new TextEncoder().encode(`1\n${srtTime(0)} --> ${srtTime(Math.max(1,dur-.1))}\n${text.replace(/\n/g,' ')}\n`));args[args.indexOf('-vf')+1]=`${vf},subtitles=${srt}:force_style='${style($('captionStyle').value)}'`}
-  try{await ffmpeg.exec([...args,'-y',out])}catch(err){if(!captions)throw err;say(`Subtitle filter unavailable; retrying Short ${i+1} without captions…`);await ffmpeg.exec(['-ss',String(at),'-i',inputName,'-t',String(dur),'-vf',vf,'-r','30','-c:v','libx264','-preset','ultrafast','-crf',$('quality').value,'-c:a','aac','-b:a','128k','-movflags','+faststart','-y',out])}
-  const data=await ffmpeg.readFile(out);add(new Blob([data.buffer],{type:'video/mp4'}),i+1,Math.round(dur));
-  try{await ffmpeg.deleteFile(out)}catch{}try{if(captions)await ffmpeg.deleteFile(`captions_${i+1}.srt`)}catch{}
-  prog((i+1)/total*100);
+const $=id=>document.getElementById(id);
+const fileInput=$('videoFile'), generateBtn=$('generateBtn'), sourceVideo=$('sourceVideo'), canvas=$('renderCanvas'), ctx=canvas.getContext('2d');
+let sourceFile=null, outputs=[], isRunning=false, rafId=0;
+function say(s){$('status').textContent=s}
+function progress(n){$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%'}
+function clearResults(){outputs.forEach(o=>URL.revokeObjectURL(o.url));outputs=[];$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Your generated Shorts will appear here.</div>'}
+function mimeType(){const choices=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];return choices.find(t=>MediaRecorder.isTypeSupported(t))||''}
+function wrapLines(text,maxWidth,font){ctx.font=font;const words=text.split(/\s+/);const lines=[];let line='';for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word}else line=test}if(line)lines.push(line);return lines.slice(0,3)}
+function drawFrame(){
+ if(sourceVideo.readyState>=2){
+  const W=canvas.width,H=canvas.height,vw=sourceVideo.videoWidth,vh=sourceVideo.videoHeight;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  const mode=$('fitMode').value;
+  if(mode==='fill'){
+   const scale=Math.max(W/vw,H/vh),dw=vw*scale,dh=vh*scale;
+   ctx.drawImage(sourceVideo,(W-dw)/2,(H-dh)/2,dw,dh);
+  }else{
+   const scale=Math.min(W/vw,H/vh),dw=vw*scale,dh=vh*scale;
+   ctx.drawImage(sourceVideo,(W-dw)/2,(H-dh)/2,dw,dh);
+  }
+  if($('captionsOn').checked){
+   const text=$('captionText').value.trim();
+   if(text){
+    const key=$('captionStyle').value;
+    const font='bold 58px Arial, sans-serif';
+    const lines=wrapLines(text,900,font), lineH=70, blockH=lines.length*lineH, y=H-230-blockH/2;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=font;ctx.lineJoin='round';
+    if(key==='yellow'){ctx.fillStyle='#ffe34d';ctx.strokeStyle='#111';}
+    else if(key==='cyan'){ctx.fillStyle='#43e7ff';ctx.strokeStyle='#071321';}
+    else{ctx.fillStyle='#fff';ctx.strokeStyle='#080b14';}
+    ctx.lineWidth=9;ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=12;
+    lines.forEach((line,i)=>{const yy=y+i*lineH;ctx.strokeText(line,W/2,yy,930);ctx.fillText(line,W/2,yy,930)});
+    ctx.shadowBlur=0;
+   }
+  }
  }
- try{await ffmpeg.deleteFile(inputName)}catch{}
- say(`Finished. Review ${outputs.length} Shorts and download the ones you approve.`);
- }catch(e){console.error(e);say(`Error: ${e.message||e}. Try a smaller MP4 file and check your internet connection.`)}
- finally{gen.disabled=!source;delete gen.dataset.running}
+ if(!sourceVideo.paused&&!sourceVideo.ended)rafId=requestAnimationFrame(drawFrame);
+}
+function waitEvent(target,event){return new Promise((resolve,reject)=>{const ok=()=>{clean();resolve()},bad=()=>{clean();reject(new Error('The browser could not read this video. Try MP4 (H.264/AAC).'))},clean=()=>{target.removeEventListener(event,ok);target.removeEventListener('error',bad)};target.addEventListener(event,ok,{once:true});target.addEventListener('error',bad,{once:true})})}
+function addClip(blob,index,duration){
+ const url=URL.createObjectURL(blob),id='short-'+index;outputs.push({id,url,approved:true});
+ const card=document.createElement('article');card.className='clip';
+ const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;
+ const title=document.createElement('h3');title.textContent=`Short ${index} · ${duration}s`;
+ const label=document.createElement('label');label.className='toggle';label.style.marginTop='8px';
+ const check=document.createElement('input');check.type='checkbox';check.checked=true;
+ check.addEventListener('change',()=>{const item=outputs.find(x=>x.id===id);if(item)item.approved=check.checked});
+ label.append(check,document.createTextNode(' Approve this Short'));
+ const actions=document.createElement('div');actions.className='actions';
+ const download=document.createElement('button');download.className='success';download.textContent='Download WebM';
+ download.addEventListener('click',()=>downloadClip(id));
+ actions.append(download);card.append(video,title,label,actions);$('results').append(card);
+}
+function downloadClip(id){const item=outputs.find(x=>x.id===id);if(!item||!item.approved)return;const a=document.createElement('a');a.href=item.url;a.download=id+'.webm';a.click()}
+async function recordOne(start,duration,index,total){
+ sourceVideo.pause();sourceVideo.currentTime=start;
+ if(sourceVideo.readyState<2)await waitEvent(sourceVideo,'seeked');else await new Promise(r=>{if(Math.abs(sourceVideo.currentTime-start)<.05)r();else sourceVideo.addEventListener('seeked',r,{once:true})});
+ const sourceStream=sourceVideo.captureStream?sourceVideo.captureStream():sourceVideo.mozCaptureStream?.();
+ if(!sourceStream)throw new Error('This browser does not support video capture. Please use the latest Microsoft Edge.');
+ const canvasStream=canvas.captureStream(30);
+ const tracks=[...canvasStream.getVideoTracks(),...sourceStream.getAudioTracks()];
+ const combined=new MediaStream(tracks);
+ const mime=mimeType();if(!mime)throw new Error('This browser does not support WebM recording. Update Microsoft Edge.');
+ const recorder=new MediaRecorder(combined,{mimeType:mime,videoBitsPerSecond:6500000,audioBitsPerSecond:128000});
+ const chunks=[];
+ const stopped=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};recorder.onerror=e=>reject(e.error||new Error('Recording failed.'));recorder.onstop=()=>resolve()});
+ drawFrame();recorder.start(1000);
+ say(`Recording Short ${index} of ${total}. It takes about ${Math.ceil(duration)} seconds per clip.`);
+ await sourceVideo.play();
+ const endAt=start+duration;
+ await new Promise((resolve,reject)=>{
+  const tick=()=>{
+   if(sourceVideo.currentTime>=endAt-.08||sourceVideo.ended){sourceVideo.pause();resolve();return}
+   if(sourceVideo.error){reject(new Error('Video playback failed during recording.'));return}
+   rafId=requestAnimationFrame(tick);
+  };tick();
+ });
+ if(recorder.state!=='inactive')recorder.stop();
+ await stopped;cancelAnimationFrame(rafId);
+ canvasStream.getTracks().forEach(t=>t.stop());
+ sourceStream.getTracks().forEach(t=>t.stop());
+ const blob=new Blob(chunks,{type:mime||'video/webm'});
+ if(!blob.size)throw new Error('The browser created an empty clip. Try a shorter video.');
+ addClip(blob,index,Math.round(duration));
+}
+fileInput.addEventListener('change',async()=>{
+ sourceFile=fileInput.files?.[0]||null;generateBtn.disabled=!sourceFile;
+ if(!sourceFile){$('fileInfo').textContent='MP4 with H.264/AAC is recommended.';say('Choose a video to begin.');return}
+ $('fileInfo').textContent=`${sourceFile.name} · ${(sourceFile.size/1048576).toFixed(1)} MB`;
+ const url=URL.createObjectURL(sourceFile);sourceVideo.src=url;sourceVideo.load();
+ say('Reading video details…');
+ try{await waitEvent(sourceVideo,'loadedmetadata');$('fileInfo').textContent+=` · ${Math.floor(sourceVideo.duration/60)}m ${Math.floor(sourceVideo.duration%60)}s`;say('Video ready. Choose settings and generate Shorts.')}
+ catch(e){say(e.message);generateBtn.disabled=true}
+});
+$('captionsOn').addEventListener('change',e=>$('captionOptions').classList.toggle('hidden',!e.target.checked));
+$('resetBtn').addEventListener('click',()=>{if(isRunning)return;clearResults();fileInput.value='';sourceFile=null;sourceVideo.removeAttribute('src');sourceVideo.load();generateBtn.disabled=true;progress(0);say('Choose a video to begin.');$('fileInfo').textContent='MP4 with H.264/AAC is recommended.'});
+generateBtn.addEventListener('click',async()=>{
+ if(!sourceFile||isRunning)return;
+ const start=Math.max(0,Number($('startAt').value)||0),len=Number($('clipLength').value),max=Number($('maxClips').value);
+ if(start>=sourceVideo.duration){say('Start time is beyond the video duration.');return}
+ if($('captionsOn').checked&&!$('captionText').value.trim()){say('Enter caption text or turn captions off.');return}
+ const count=Math.min(max,Math.ceil((sourceVideo.duration-start)/len));
+ if(count<1){say('No clips available from this start time.');return}
+ if(sourceFile.size>350*1048576&&!confirm('This video is over 350 MB. Browser recording may be unstable. Continue?'))return;
+ isRunning=true;generateBtn.disabled=true;clearResults();progress(0);
+ try{
+  if(!sourceVideo.captureStream&&!sourceVideo.mozCaptureStream)throw new Error('Video capture is not supported in this browser. Use the latest Microsoft Edge.');
+  if(!window.MediaRecorder)throw new Error('MediaRecorder is unavailable. Update Microsoft Edge.');
+  for(let i=0;i<count;i++){
+   const at=start+i*len,dur=Math.min(len,sourceVideo.duration-at);
+   await recordOne(at,dur,i+1,count);progress((i+1)/count*100);
+  }
+  say(`Finished. ${outputs.length} Shorts are ready. Review and download approved clips.`);
+ }catch(e){console.error(e);say(`Error: ${e.message||e}`)}
+ finally{sourceVideo.pause();cancelAnimationFrame(rafId);isRunning=false;generateBtn.disabled=!sourceFile}
 });
 })();
 </script>
