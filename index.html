@@ -149,7 +149,8 @@ async function encodeShort(s,index,f){
  const name='cut_'+index+'.mp4',sub='cut_'+index+'.srt';
  try{await f.deleteFile(name)}catch(_){}
  const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');
- const videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles='+sub+':force_style=FontName=Arial\\\\,FontSize=22\\\\,PrimaryColour=&H00FFFFFF\\\\,OutlineColour=&H00000000\\\\,BorderStyle=1\\\\,Outline=2\\\\,Alignment=2\\\\,MarginV=140';
+  // Avoid libass subtitles in this hosted FFmpeg build: it has no usable font provider, and force_style commas were parsed as separate filters. Keep MP4 rendering reliable; captions remain editable in the review card but are not burned into this export yet.
+  const videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920';
  const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';
  await f.writeFile(sub,new TextEncoder().encode(srt));
  ffmpegLog=[];
