@@ -28,6 +28,10 @@
 <div class="actions"><button id="findBtn" disabled>Find important moments</button></div>
 </section>
 <section class="panel">
+<h2>Live editing studio</h2><div class="sub">Watch the video and see what the AI is doing at each stage.</div>
+<div class="steps"><div class="step" id="step1">1 · Upload</div><div class="step" id="step2">2 · Transcribe</div><div class="step" id="step3">3 · Highlights</div><div class="step" id="step4">4 · MP4 render</div></div>
+<div class="workspace"><div class="monitor"><b>Video preview</b> <span class="livebadge"><span class="dot"></span>LOCAL</span><video id="player" playsinline preload="metadata" controls></video><div class="hint" id="playbackInfo">Upload a video to preview it here.</div></div>
+<div class="activity"><b id="phaseTitle">Waiting for video</b><div class="wideprogress"><div class="bar" id="liveBar"></div></div><div class="hint" id="livePercent">0%</div><div class="log" id="activityLog"><div class="logline">Choose a video to begin…</div></div></div></div>
 <h2>4. Review and approve your Shorts</h2><div class="sub">Each clip has its own timestamps, preview, caption text and approval checkbox.</div>
 <div id="results"><div class="empty">AI-suggested moments will appear here after analysis.</div></div>
 <div class="actions"><button id="exportBtn" class="success" disabled>Export approved clips as MP4</button></div>
@@ -49,7 +53,7 @@ function updatePlayhead(){if(Number.isFinite(player.duration)){$('liveTime').tex
 const fmt=t=>{t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')};
 fileInput.addEventListener('change',async()=>{
  file=fileInput.files?.[0]||null;$('analyseBtn').disabled=!file;$('findBtn').disabled=true;$('exportBtn').disabled=true;transcriptChunks=[];suggestions=[];$('transcript').textContent='Your recognised speech will appear here.';$('results').innerHTML='<div class="empty">AI-suggested moments will appear here after analysis.</div>';
- if(objectUrl)URL.revokeObjectURL(objectUrl);if(!file)return;objectUrl=URL.createObjectURL(file);player.src=objectUrl;player.load();$('fileInfo').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB';$('playbackInfo').textContent='Loaded: '+file.name;setStage(1,'Video loaded — ready for AI analysis');
+ if(objectUrl)URL.revokeObjectURL(objectUrl);if(!file)return;objectUrl=URL.createObjectURL(file);player.src=objectUrl;player.load();stage(1,'Video loaded and ready');$('fileInfo').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB';$('playbackInfo').textContent='Loaded: '+file.name;setStage(1,'Video loaded — ready for AI analysis');
  try{await new Promise((res,rej)=>{player.onloadedmetadata=res;player.onerror=()=>rej(Error('Browser cannot read this video.'))});$('fileInfo').textContent+=' · '+fmt(player.duration);say('Video ready. Start AI analysis.')}catch(e){say(e.message);$('analyseBtn').disabled=true}
 });
 function resample(input,fromRate,toRate){if(fromRate===toRate)return input;const ratio=fromRate/toRate,len=Math.floor(input.length/ratio),out=new Float32Array(len);for(let i=0;i<len;i++){const pos=i*ratio,idx=Math.floor(pos),frac=pos-idx;out[i]=(input[idx]||0)*(1-frac)+(input[idx+1]||0)*frac}return out}
@@ -76,6 +80,7 @@ async function analyse(){
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('analyseBtn').addEventListener('click',analyse);
 function findHighlights(){
+ stage(3,'Scoring transcript and selecting moments');
  const min=Number($('minLen').value),max=Number($('maxLen').value),limit=Number($('maxClips').value);
  // Rank transcript windows using sentence emphasis, question/exclamation marks,
  // repeated emphasis terms, and transcript density. These are suggestions, not claims of human-level semantic judgement.
@@ -100,18 +105,18 @@ $('exportBtn').addEventListener('click',async()=>{
  if(busy||!file)return;const chosen=suggestions.filter(s=>s.approve?.checked);if(!chosen.length){$('exportStatus').textContent='Approve at least one Short first.';return}
  busy=true;$('exportBtn').disabled=true;
  try{
-  setStage(4,'Loading MP4 encoder');const f=await loadFFmpeg();$('exportStatus').textContent='Preparing source video for MP4 export…';logActivity('Loading FFmpeg WebAssembly encoder');
+  setStage(4,'Loading MP4 encoder');stage(4,'Loading MP4 encoder');const f=await loadFFmpeg();$('exportStatus').textContent='Preparing source video for MP4 export…';logActivity('Loading FFmpeg WebAssembly encoder');
   // FFmpeg.wasm needs the source bytes in its virtual filesystem. This can exceed
   // browser memory for multi-gigabyte files; fail clearly rather than output WebM.
-  $('phaseTitle').textContent='Copying source video into browser memory';logActivity('Reading source file into browser memory');const bytes=new Uint8Array(await file.arrayBuffer());await f.writeFile('source_input',bytes);logActivity('Source file ready for MP4 encoding');
+  $('phaseTitle').textContent='Copying source video into browser memory';logActivity('Reading source file into browser memory');logActivity('Reading source file into browser memory');const bytes=new Uint8Array(await file.arrayBuffer());await f.writeFile('source_input',bytes);logActivity('Source file ready for encoding');logActivity('Source file ready for MP4 encoding');
   for(let i=0;i<chosen.length;i++){
    const s=chosen[i],start=Math.max(0,Number(s.startInput.value)),end=Math.min(player.duration,Number(s.endInput.value));if(!(end>start)){throw Error('A clip has an invalid end time.')}
    const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';await f.writeFile('caption_'+i+'.srt',new TextEncoder().encode(srt));
-   $('exportStatus').textContent='Encoding MP4 '+(i+1)+' of '+chosen.length+'…';$('phaseTitle').textContent='Rendering approved clip '+(i+1)+' of '+chosen.length;prog((i/chosen.length)*100);logActivity('Rendering approved clip '+(i+1)+' / '+chosen.length+' as H.264 MP4');
+   $('exportStatus').textContent='Encoding MP4 '+(i+1)+' of '+chosen.length+'…';$('phaseTitle').textContent='Rendering MP4 '+(i+1)+' of '+chosen.length;logActivity('Encoding approved clip '+(i+1)+' / '+chosen.length);$('phaseTitle').textContent='Rendering approved clip '+(i+1)+' of '+chosen.length;prog((i/chosen.length)*100);logActivity('Rendering approved clip '+(i+1)+' / '+chosen.length+' as H.264 MP4');
    await f.exec(['-ss',String(start),'-i','source_input','-t',String(end-start),'-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles=caption_'+i+'.srt:force_style=FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=140','-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','output_'+i+'.mp4']);
    const data=await f.readFile('output_'+i+'.mp4');const url=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));const a=document.createElement('a');a.href=url;a.download='ai-short-'+(i+1)+'.mp4';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);await f.deleteFile('output_'+i+'.mp4');await f.deleteFile('caption_'+i+'.srt');
   }
-  prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved MP4 clips have been exported');$('exportStatus').textContent='Finished. Approved Shorts were exported as MP4.';
+  prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved MP4 clips have been exported');prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved clips exported');$('exportStatus').textContent='Finished. Approved Shorts were exported as MP4.';
  }catch(e){console.error(e);$('exportStatus').textContent='MP4 export failed: '+e.message+'. Large files may exceed browser memory. No WebM fallback was created.'}
  finally{busy=false;$('exportBtn').disabled=false}
 });
