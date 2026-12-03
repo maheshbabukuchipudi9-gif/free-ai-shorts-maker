@@ -124,7 +124,7 @@ async function loadFFmpeg(){
   const {FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
   const {toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
   const instance=new FFmpeg();
-  const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+  const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
   const coreURL=await toBlobURL(base+'/ffmpeg-core.js','text/javascript');
   const wasmURL=await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm');
   const classWorkerURL=new URL('ffmpeg-worker.js',document.baseURI).href;
