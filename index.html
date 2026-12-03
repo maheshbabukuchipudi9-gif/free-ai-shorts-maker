@@ -145,11 +145,20 @@ $('exportBtn').addEventListener('click',async()=>{
    const s=chosen[i],start=Math.max(0,Number(s.startInput.value)),end=Math.min(player.duration,Number(s.endInput.value));if(!(end>start)){throw Error('A clip has an invalid end time.')}
    const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';await f.writeFile('caption_'+i+'.srt',new TextEncoder().encode(srt));
    $('exportStatus').textContent='Encoding MP4 '+(i+1)+' of '+chosen.length+'…';$('phaseTitle').textContent='Rendering MP4 '+(i+1)+' of '+chosen.length;logActivity('Encoding approved clip '+(i+1)+' / '+chosen.length);$('phaseTitle').textContent='Rendering approved clip '+(i+1)+' of '+chosen.length;prog((i/chosen.length)*100);logActivity('Rendering approved clip '+(i+1)+' / '+chosen.length+' as H.264 MP4');
-   await f.exec(['-ss',String(start),'-i','source_input','-t',String(end-start),'-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles=caption_'+i+'.srt:force_style=FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=140','-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','output_'+i+'.mp4']);
-   const data=await f.readFile('output_'+i+'.mp4');const url=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));const a=document.createElement('a');a.href=url;a.download='ai-short-'+(i+1)+'.mp4';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);await f.deleteFile('output_'+i+'.mp4');await f.deleteFile('caption_'+i+'.srt');
+   try{await f.deleteFile('output_'+i+'.mp4')}catch(_){}
+   const exitCode=await f.exec(['-y','-ss',String(start),'-i','source_input','-t',String(end-start),'-map','0:v:0','-map','0:a:0?','-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles=caption_'+i+'.srt:force_style=FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=140','-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','-f','mp4','output_'+i+'.mp4']);
+   if(exitCode!==0)throw Error('FFmpeg failed to encode Short '+(i+1)+' (exit code '+exitCode+'). The file was not downloaded.');
+   const data=await f.readFile('output_'+i+'.mp4');
+   if(!data||data.length<2048)throw Error('Short '+(i+1)+' is empty or too small to be a valid MP4. The file was not downloaded.');
+   const signature=String.fromCharCode(...data.slice(4,8));
+   if(signature!=='ftyp')throw Error('Short '+(i+1)+' does not contain a valid MP4 container header. The file was not downloaded.');
+   $('exportStatus').textContent='Checking MP4 '+(i+1)+' of '+chosen.length+'…';logActivity('Validating MP4 container and decoding output '+(i+1));
+   const probeCode=await f.exec(['-v','error','-i','output_'+i+'.mp4','-f','null','-']);
+   if(probeCode!==0)throw Error('Short '+(i+1)+' failed the MP4 playback validation. The file was not downloaded.');
+   const url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));const a=document.createElement('a');a.href=url;a.download='ai-short-'+(i+1)+'.mp4';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),300000);logActivity('MP4 '+(i+1)+' passed validation and download was started');await f.deleteFile('output_'+i+'.mp4');await f.deleteFile('caption_'+i+'.srt');
   }
-  prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved MP4 clips have been exported');prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved clips exported');$('exportStatus').textContent='Finished. Approved Shorts were exported as MP4.';
- }catch(e){console.error(e);$('exportStatus').textContent='MP4 export failed: '+e.message+'. Large files may exceed browser memory. No WebM fallback was created.'}
+  prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved MP4 clips have been exported');prog(100);$('phaseTitle').textContent='MP4 export complete';logActivity('All approved clips exported');$('exportStatus').textContent='Finished. All approved Shorts passed MP4 validation and downloads were started.';
+ }catch(e){console.error(e);$('exportStatus').textContent='MP4 export stopped: '+e.message+'. No invalid file was downloaded. Check the activity log for the failing stage.'}
  finally{busy=false;$('exportBtn').disabled=false}
 });
 </script></body></html>
