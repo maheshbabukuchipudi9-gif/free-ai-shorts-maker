@@ -15,7 +15,8 @@
 <div class="field"><label for="videoFile">Choose a video file</label><input id="videoFile" type="file" accept="video/*"><div class="hint" id="fileInfo">Select a video. The file stays in this browser.</div></div>
 <div class="notice"><b>Experimental browser processing:</b> The video is played locally to analyse its audio. Long videos take at least their playback duration, plus AI processing time. Very large files may exceed browser or device limits.</div>
 <hr><h2>2. AI language & transcript</h2>
-<div class="hint">Whisper multilingual speech recognition detects Telugu, English and mixed speech. Captions stay in the spoken language; no translation is performed.</div>
+<div class="hint">Transcribe speech in its original language. No translation is performed.</div>
+<div class="field"><label for="speechLanguage">Spoken language</label><select id="speechLanguage"><option value="auto" selected>Auto detect</option><option value="telugu">Telugu (force Telugu recognition)</option><option value="english">English (force English recognition)</option></select><div class="hint">If Auto detect writes English for Telugu speech, choose Telugu and analyse again. This prevents Whisper from guessing the wrong language.</div></div>
 <div class="actions"><button id="analyseBtn" disabled>Analyse video with AI</button></div>
 <div class="progress"><div class="bar" id="progressBar"></div></div><div class="status" id="status">Choose a video to begin.</div>
 <div class="field"><label>Detected speech</label><div id="language" class="hint">Not analysed yet</div></div>
@@ -141,7 +142,7 @@ async function analyse(){
    const start=n*24,part=audioSamples.subarray(n*chunkSize,Math.min(audioSamples.length,(n+1)*chunkSize));
    say('Whisper is recognising speech in audio segment '+(n+1)+' of '+total+'…');
    logActivity('Whisper transcription segment '+(n+1)+' / '+total+' starting at '+fmt(start));
-   const out=await transcriber(part,{sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3});
+   const selectedLanguage=$('speechLanguage').value;const asrOptions={sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3};if(selectedLanguage!=='auto')asrOptions.language=selectedLanguage;const out=await transcriber(part,asrOptions);
    const chunks=out.chunks?.length?out.chunks:[{timestamp:[0,part.length/16000],text:out.text}];
    for(const ch of chunks){const ts=ch.timestamp||[0,part.length/16000];if(ch.text?.trim())transcriptChunks.push({start:start+(ts[0]||0),end:start+(ts[1]||part.length/16000),text:ch.text.trim()})}
    prog(35+((n+1)/total)*65);
@@ -150,7 +151,7 @@ async function analyse(){
   if(!transcriptChunks.length)throw Error('Audio was extracted successfully, but Whisper returned no text. Check the model output and audio language.');
   transcriptChunks.sort((x,y)=>x.start-y.start);
   const joined=transcriptChunks.map(x=>x.text).join(' '),tel=(joined.match(/[\u0C00-\u0C7F]/g)||[]).length,latin=(joined.match(/[A-Za-z]/g)||[]).length;
-  $('language').textContent=tel&&latin?'Telugu + English / mixed speech (detected from script)':tel?'Telugu script detected':'English/Latin script detected. Verify the transcript.';
+  $('language').textContent=tel&&latin?'Telugu + English / mixed script detected':tel?'Telugu script detected':'English/Latin script detected';if(selectedLanguage==='auto'&&!tel&&latin){say('Auto detection returned Latin-script text. If the speaker is speaking Telugu, select Telugu (force Telugu recognition) and analyse again.');logActivity('Language check: transcript contains no Telugu script; verify Auto detect or rerun with Telugu selected.');}else if(selectedLanguage!=='auto'){say('Transcription complete using forced '+selectedLanguage+' recognition. Check the transcript against the speaker before creating Shorts.');}
   $('findBtn').disabled=false;prog(100);setStage(3,'Speech recognition complete');say('Transcription complete. Review the transcript, then find important moments.');
  }catch(e){console.error(e);say('Analysis stopped: '+e.message)}finally{busy=false;$('analyseBtn').disabled=!file}
 }
