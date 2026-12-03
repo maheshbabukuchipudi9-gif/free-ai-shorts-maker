@@ -41,11 +41,11 @@
 
 </div>
 <script type="module">
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';
+let pipelineFactory=null;
 const $=id=>document.getElementById(id);
 const fileInput=$('videoFile'), player=$('player');
 let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null, audioContext=null, mediaSourceNode=null;
-env.allowLocalModels=false; env.useBrowserCache=true;
+
 const say=s=>{$('status').textContent=s;logActivity(s)}, prog=n=>{$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%';$('liveBar').style.width=Math.max(0,Math.min(100,n))+'%';$('livePercent').textContent=Math.round(n)+'%'};
 function logActivity(message){const box=$('activityLog');if(!box)return;const row=document.createElement('div');row.className='logline';const time=document.createElement('span');time.className='logtime';time.textContent=new Date().toLocaleTimeString();row.append(time,document.createTextNode(message));box.append(row);box.scrollTop=box.scrollHeight}
 function setStage(n,title){$('phaseTitle').textContent=title;for(let i=1;i<=4;i++){const el=$('step'+i);el.classList.toggle('active',i===n);el.classList.toggle('done',i<n)}logActivity(title)}
@@ -57,7 +57,7 @@ fileInput.addEventListener('change',async()=>{
  try{await new Promise((res,rej)=>{player.onloadedmetadata=res;player.onerror=()=>rej(Error('Browser cannot read this video.'))});$('fileInfo').textContent+=' · '+fmt(player.duration);say('Video ready. Start AI analysis.')}catch(e){say(e.message);$('analyseBtn').disabled=true}
 });
 function resample(input,fromRate,toRate){if(fromRate===toRate)return input;const ratio=fromRate/toRate,len=Math.floor(input.length/ratio),out=new Float32Array(len);for(let i=0;i<len;i++){const pos=i*ratio,idx=Math.floor(pos),frac=pos-idx;out[i]=(input[idx]||0)*(1-frac)+(input[idx+1]||0)*frac}return out}
-async function loadModel(){if(transcriber)return;setStage(2,'Loading multilingual Whisper model'); say('Downloading multilingual Whisper model (first use only)…');transcriber=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:p=>{if(p.status==='progress')say('Downloading speech model: '+Math.round(p.progress)+'%')}})}
+async function loadModel(){if(transcriber)return;setStage(2,'Loading multilingual Whisper model');say('Loading speech-recognition library…');if(!pipelineFactory){const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');mod.env.allowLocalModels=false;mod.env.useBrowserCache=true;pipelineFactory=mod.pipeline}say('Downloading multilingual Whisper model (first use only)…');transcriber=await pipelineFactory('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:p=>{if(p.status==='progress')say('Downloading speech model: '+Math.round(p.progress)+'%')}})}
 async function analyse(){
  if(!file||busy)return;busy=true;$('analyseBtn').disabled=true;$('findBtn').disabled=true;transcriptChunks=[];prog(0);
  try{
