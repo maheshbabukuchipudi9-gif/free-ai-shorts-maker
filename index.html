@@ -44,7 +44,7 @@
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';
 const $=id=>document.getElementById(id);
 const fileInput=$('videoFile'), player=$('player');
-let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null, audioGraphContext=null, audioGraphSource=null;
+let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null;
 env.allowLocalModels=false; env.useBrowserCache=true;
 const say=s=>{$('status').textContent=s;logActivity(s)}, prog=n=>{$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%';$('liveBar').style.width=Math.max(0,Math.min(100,n))+'%';$('livePercent').textContent=Math.round(n)+'%'};
 function logActivity(message){const box=$('activityLog');if(!box)return;const row=document.createElement('div');row.className='logline';const time=document.createElement('span');time.className='logtime';time.textContent=new Date().toLocaleTimeString();row.append(time,document.createTextNode(message));box.append(row);box.scrollTop=box.scrollHeight}
@@ -63,18 +63,22 @@ async function analyse(){
  try{
   await loadModel();
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio is unavailable in this browser.');
-  // A media element may only be passed to createMediaElementSource once.
-  // Keep one reusable AudioContext/source node so retries do not throw InvalidStateError.
-  if(!audioGraphContext){audioGraphContext=new AC();audioGraphSource=audioGraphContext.createMediaElementSource(player)}
-  const audio=audioGraphContext;await audio.resume();
-  const processor=audio.createScriptProcessor(4096,2,1),mute=audio.createGain();mute.gain.value=0;
-  audioGraphSource.connect(processor);processor.connect(mute);mute.connect(audio.destination);
+  // Capture the video's audio track directly. This avoids the one-source-per-
+  // media-element restriction that caused repeated createMediaElementSource errors.
+  const capture=player.captureStream?player.captureStream():player.mozCaptureStream?.();
+  if(!capture)throw Error('This browser cannot capture the video audio track. Please use the latest Microsoft Edge.');
+  const audioTracks=capture.getAudioTracks();
+  if(!audioTracks.length)throw Error('This video has no detectable audio track. Please check the original video has sound.');
+  const audio=new AC();await audio.resume();
+  const audioOnly=new MediaStream(audioTracks),source=audio.createMediaStreamSource(audioOnly);
+  const processor=audio.createScriptProcessor(4096,1,1),mute=audio.createGain();mute.gain.value=0;
+  source.connect(processor);processor.connect(mute);mute.connect(audio.destination);
   let samples=[],sampleCount=0,chunkStart=0,processing=Promise.resolve(),stopped=false;const segmentSeconds=24,rate=audio.sampleRate;
   const transcribeBuffer=async(arr,start)=>{if(!arr.length)return;logActivity('Preparing audio segment at '+fmt(start));const mono=new Float32Array(arr.length);for(let i=0;i<arr.length;i++)mono[i]=arr[i];const audio16=resample(mono,rate,16000);say('Recognising speech near '+fmt(start)+'…');const out=await transcriber(audio16,{sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3});const chunks=out.chunks?.length?out.chunks:[{timestamp:[0,arr.length/rate],text:out.text}];for(const c of chunks){const ts=c.timestamp||[0,arr.length/rate];if(c.text?.trim())transcriptChunks.push({start:start+(ts[0]||0),end:start+(ts[1]||arr.length/rate),text:c.text.trim()})}transcriptChunks.sort((a,b)=>a.start-b.start);$('transcript').innerHTML=transcriptChunks.map(c=>'<div class="seg"><b>'+fmt(c.start)+'</b> '+escapeHtml(c.text)+'</div>').join('')||'No speech recognised yet.'};
   processor.onaudioprocess=e=>{if(stopped)return;updatePlayhead();prog(player.duration?player.currentTime/player.duration*100:0);const a=e.inputBuffer.getChannelData(0),b=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):null;for(let i=0;i<a.length;i++)samples.push(b?(a[i]+b[i])/2:a[i]);sampleCount+=a.length;if(sampleCount>=segmentSeconds*rate){const take=samples;const start=chunkStart;samples=[];sampleCount=0;chunkStart=player.currentTime;player.pause();processing=processing.then(()=>transcribeBuffer(take,start)).then(()=>{if(!stopped&&player.currentTime<player.duration)player.play().catch(()=>{})}).catch(err=>{stopped=true;say('Transcription error: '+err.message)})}};
-  player.currentTime=0;setStage(2,'Listening to video and transcribing speech');say('Playing video locally and analysing its speech. Watch the preview and activity log.');await player.play();
+  player.currentTime=0;setStage(2,'Capturing audio track and transcribing speech');say('Playing video locally and analysing its speech. Watch the preview and activity log.');await player.play();
   await new Promise((resolve,reject)=>{player.onended=resolve;player.onerror=()=>reject(Error('Video playback failed.'))});
-  stopped=true;processor.disconnect();mute.disconnect();await processing;
+  stopped=true;processor.disconnect();source.disconnect();mute.disconnect();capture.getTracks().forEach(t=>t.stop());await processing;
   if(samples.length)await transcribeBuffer(samples,chunkStart);
   if(!transcriptChunks.length)throw Error('No speech was recognised. Check that the video has audible speech.');
   const joined=transcriptChunks.map(x=>x.text).join(' ');const tel=(joined.match(/[\u0C00-\u0C7F]/g)||[]).length,latin=(joined.match(/[A-Za-z]/g)||[]).length;
