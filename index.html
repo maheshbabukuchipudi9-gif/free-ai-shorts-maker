@@ -62,25 +62,39 @@ async function analyse(){
  if(!file||busy)return;busy=true;$('analyseBtn').disabled=true;$('findBtn').disabled=true;transcriptChunks=[];prog(0);
  try{
   await loadModel();
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio is unavailable in this browser.');
-  // Connect this HTML video element to Web Audio exactly once, then reuse
-  // that same MediaElementAudioSourceNode for later analysis attempts.
-  if(!audioContext){audioContext=new AC();mediaSourceNode=audioContext.createMediaElementSource(player);mediaSourceNode.connect(audioContext.destination)}
-  const audio=audioContext;await audio.resume();
-  const processor=audio.createScriptProcessor(4096,2,1),mute=audio.createGain();mute.gain.value=0;
-  mediaSourceNode.connect(processor);processor.connect(mute);mute.connect(audio.destination);
-  let samples=[],sampleCount=0,chunkStart=0,processing=Promise.resolve(),stopped=false,peakRms=0,activeBlocks=0;const segmentSeconds=24,rate=audio.sampleRate;logActivity('Audio analyser connected to the video playback stream');
-  const transcribeBuffer=async(arr,start)=>{if(!arr.length)return;logActivity('Preparing audio segment at '+fmt(start));const mono=new Float32Array(arr.length);for(let i=0;i<arr.length;i++)mono[i]=arr[i];const audio16=resample(mono,rate,16000);say('Recognising speech near '+fmt(start)+'…');const out=await transcriber(audio16,{sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3});const chunks=out.chunks?.length?out.chunks:[{timestamp:[0,arr.length/rate],text:out.text}];for(const c of chunks){const ts=c.timestamp||[0,arr.length/rate];if(c.text?.trim())transcriptChunks.push({start:start+(ts[0]||0),end:start+(ts[1]||arr.length/rate),text:c.text.trim()})}transcriptChunks.sort((a,b)=>a.start-b.start);$('transcript').innerHTML=transcriptChunks.map(c=>'<div class="seg"><b>'+fmt(c.start)+'</b> '+escapeHtml(c.text)+'</div>').join('')||'No speech recognised yet.'};
-  processor.onaudioprocess=e=>{if(stopped)return;updatePlayhead();prog(player.duration?player.currentTime/player.duration*100:0);const a=e.inputBuffer.getChannelData(0),b=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):null;let sum=0;for(let i=0;i<a.length;i++){const v=b?(a[i]+b[i])/2:a[i];samples.push(v);sum+=v*v}const rms=Math.sqrt(sum/Math.max(1,a.length));peakRms=Math.max(peakRms,rms);if(rms>0.002)activeBlocks++;if(activeBlocks===1||Math.floor(sampleCount/rate)!==Math.floor((sampleCount-a.length)/rate))logActivity('Audio level RMS '+rms.toFixed(4)+' · '+(rms>0.002?'sound detected':'low level'));sampleCount+=a.length;if(sampleCount>=segmentSeconds*rate){const take=samples;const start=chunkStart;samples=[];sampleCount=0;chunkStart=player.currentTime;player.pause();processing=processing.then(()=>transcribeBuffer(take,start)).then(()=>{if(!stopped&&player.currentTime<player.duration)player.play().catch(()=>{})}).catch(err=>{stopped=true;say('Transcription error: '+err.message)})}};
-  player.currentTime=0;setStage(2,'Capturing audio track and transcribing speech');say('Playing video locally and analysing its speech. Watch the preview and activity log.');await player.play();
-  await new Promise((resolve,reject)=>{player.onended=resolve;player.onerror=()=>reject(Error('Video playback failed.'))});
-  stopped=true;processor.disconnect();mute.disconnect();await processing;
-  if(samples.length)await transcribeBuffer(samples,chunkStart);logActivity('Audio capture finished · peak RMS '+peakRms.toFixed(4)+' · active blocks '+activeBlocks);
-  if(peakRms<0.001)throw Error('The video audio analyser received silence (peak RMS '+peakRms.toFixed(4)+'). Check the browser audio playback stream.');
-  if(!transcriptChunks.length)throw Error('Audio signal was captured (peak RMS '+peakRms.toFixed(4)+'), but Whisper returned no text. This points to speech-model inference, not a silent video.');
-  const joined=transcriptChunks.map(x=>x.text).join(' ');const tel=(joined.match(/[\u0C00-\u0C7F]/g)||[]).length,latin=(joined.match(/[A-Za-z]/g)||[]).length;
-  $('language').textContent=tel&&latin?'Telugu + English / mixed speech (detected from script)':tel?'Telugu script detected':'English/Latin script detected. Whisper multilingual model used; verify the transcript.';
-  $('findBtn').disabled=false;prog(100);setStage(3,'Speech recognition complete');say('Transcription complete. Review the transcript, then find important moments.');
+  setStage(2,'Extracting audio from the video with FFmpeg');
+  say('Extracting the original audio track locally. This avoids silent browser playback capture.');
+  const f=await loadFFmpeg();
+  logActivity('Reading selected video for local audio extraction');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  await f.writeFile('analysis_source',bytes);
+  f.on('progress',({progress})=>{if(Number.isFinite(progress)){prog(progress*35);$('phaseTitle').textContent='Extracting audio · '+Math.round(progress*100)+'%'}});
+  logActivity('Demuxing video audio to 16 kHz mono PCM');
+  await f.exec(['-i','analysis_source','-vn','-ac','1','-ar','16000','-f','f32le','analysis_audio.raw']);
+  const raw=await f.readFile('analysis_audio.raw');
+  await f.deleteFile('analysis_source');await f.deleteFile('analysis_audio.raw');
+  if(!raw||raw.length<16000*4)throw Error('FFmpeg could not extract a usable audio track from this video.');
+  const audioSamples=new Float32Array(raw.buffer,raw.byteOffset,Math.floor(raw.byteLength/4));
+  let peak=0;for(let i=0;i<audioSamples.length;i+=160){const v=Math.abs(audioSamples[i]);if(v>peak)peak=v}
+  logActivity('Audio extracted · '+audioSamples.length+' samples · '+(audioSamples.length/16000).toFixed(1)+' seconds · peak '+peak.toFixed(4));
+  if(peak<0.0001)throw Error('The extracted audio track is silent. Please check the source video audio stream.');
+  setStage(2,'Transcribing extracted audio with Whisper');
+  const chunkSize=24*16000,total=Math.ceil(audioSamples.length/chunkSize);
+  for(let n=0;n<total;n++){
+   const start=n*24,part=audioSamples.subarray(n*chunkSize,Math.min(audioSamples.length,(n+1)*chunkSize));
+   say('Whisper is recognising speech in audio segment '+(n+1)+' of '+total+'…');
+   logActivity('Whisper transcription segment '+(n+1)+' / '+total+' starting at '+fmt(start));
+   const out=await transcriber(part,{sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3});
+   const chunks=out.chunks?.length?out.chunks:[{timestamp:[0,part.length/16000],text:out.text}];
+   for(const ch of chunks){const ts=ch.timestamp||[0,part.length/16000];if(ch.text?.trim())transcriptChunks.push({start:start+(ts[0]||0),end:start+(ts[1]||part.length/16000),text:ch.text.trim()})}
+   prog(35+((n+1)/total)*65);
+   $('transcript').innerHTML=transcriptChunks.map(x=>'<div class="seg"><b>'+fmt(x.start)+'</b> '+escapeHtml(x.text)+'</div>').join('')||'No speech recognised yet.';
+  }
+  if(!transcriptChunks.length)throw Error('Audio was extracted successfully, but Whisper returned no text. Check the model output and audio language.');
+  transcriptChunks.sort((x,y)=>x.start-y.start);
+  const joined=transcriptChunks.map(x=>x.text).join(' '),tel=(joined.match(/[\u0C00-\u0C7F]/g)||[]).length,latin=(joined.match(/[A-Za-z]/g)||[]).length;
+  $('language').textContent=tel&&latin?'Telugu + English / mixed speech (detected from script)':tel?'Telugu script detected':'English/Latin script detected. Verify the transcript.';
+  $('findBtn').disabled=false;prog(100);stage(3,'Speech recognition complete');say('Transcription complete. Review the transcript, then find important moments.');
  }catch(e){console.error(e);say('Analysis stopped: '+e.message)}finally{busy=false;$('analyseBtn').disabled=!file}
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
