@@ -45,6 +45,7 @@ let pipelineFactory=null;
 const $=id=>document.getElementById(id);
 const fileInput=$('videoFile'), player=$('player');
 let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null, audioContext=null, mediaSourceNode=null;
+let ffmpegLog=[];
 
 const say=s=>{$('status').textContent=s;logActivity(s)}, prog=n=>{$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%';$('liveBar').style.width=Math.max(0,Math.min(100,n))+'%';$('livePercent').textContent=Math.round(n)+'%'};
 function logActivity(message){const box=$('activityLog');if(!box)return;const row=document.createElement('div');row.className='logline';const time=document.createElement('span');time.className='logtime';time.textContent=new Date().toLocaleTimeString();row.append(time,document.createTextNode(message));box.append(row);box.scrollTop=box.scrollHeight}
@@ -124,6 +125,8 @@ async function loadFFmpeg(){
   const {FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
   const {toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js');
   const instance=new FFmpeg();
+  ffmpegLog=[];
+  instance.on('log',({message})=>{if(message){ffmpegLog.push(message);if(ffmpegLog.length>40)ffmpegLog.shift();}});
   const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
   const coreURL=await toBlobURL(base+'/ffmpeg-core.js','text/javascript');
   const wasmURL=await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm');
@@ -148,8 +151,9 @@ async function encodeShort(s,index,f){
  const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');
  const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';
  await f.writeFile(sub,new TextEncoder().encode(srt));
+ ffmpegLog=[];
  const code=await f.exec(['-y','-ss',String(start),'-i','source_input','-t',String(end-start),'-map','0:v:0','-map','0:a:0?','-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles='+sub+':force_style=FontName=Arial\\,FontSize=22\\,PrimaryColour=&H00FFFFFF\\,OutlineColour=&H00000000\\,BorderStyle=1\\,Outline=2\\,Alignment=2\\,MarginV=140','-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','-f','mp4',name]);
- if(code!==0)throw Error('FFmpeg failed to render Short '+(index+1)+'.');
+ if(code!==0){const detail=ffmpegLog.slice(-10).join(' | ');throw Error('FFmpeg render failed (exit '+code+'). '+(detail||'No FFmpeg diagnostic was returned.'))}
  const data=await f.readFile(name);
  if(!data||data.length<2048||String.fromCharCode(...data.slice(4,8))!=='ftyp')throw Error('Short '+(index+1)+' did not produce a valid MP4.');
  const check=await f.exec(['-v','error','-i',name,'-f','null','-']);
