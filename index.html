@@ -47,48 +47,6 @@ const fileInput=$('videoFile'), player=$('player');
 let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null, audioContext=null, mediaSourceNode=null;
 
 let ffmpegLog=[];
-let personDetectorPromise=null;
-async function detectPersonCrop(start,end){
- let url=null,v=null;
- try{
-  if(!personDetectorPromise)personDetectorPromise=(async()=>{
-   const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
-   const fs=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-   return m.ObjectDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',delegate:'CPU'},runningMode:'IMAGE',scoreThreshold:.35,maxResults:8,categoryAllowlist:['person']});
-  })().catch(e=>{personDetectorPromise=null;throw e});
-  const detector=await personDetectorPromise;
-  $('exportStatus').textContent='Detecting the person and calculating automatic vertical framing…';
-  logActivity('AI person detection started for automatic subject centering');
-  url=URL.createObjectURL(file);v=document.createElement('video');v.muted=true;v.preload='auto';v.src=url;
-  await new Promise((ok,bad)=>{v.onloadedmetadata=ok;v.onerror=()=>bad(Error('Could not load video for person detection'))});
-  const w=v.videoWidth,hgt=v.videoHeight,scale=Math.max(1080/w,1920/hgt),maxX=Math.max(0,w*scale-1080),maxY=Math.max(0,hgt*scale-1920);
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=hgt;const ctx=canvas.getContext('2d');
-  const pts=[],step=1.5,count=Math.ceil((end-start)/step)+1;
-  for(let n=0;n<count;n++){
-   const t=Math.min(end,start+n*step);v.currentTime=t;
-   await new Promise(ok=>{if(v.readyState>=2&&Math.abs(v.currentTime-t)<.04)ok();else v.onseeked=ok});
-   ctx.drawImage(v,0,0,w,hgt);const ds=detector.detect(canvas).detections||[];
-   const people=ds.filter(d=>(d.categories||[]).some(c=>c.categoryName==='person'));
-   if(people.length){const bb=people.sort((a,b)=>b.boundingBox.width*b.boundingBox.height-a.boundingBox.width*a.boundingBox.height)[0].boundingBox;
-    pts.push({t:t-start,x:Math.max(0,Math.min(maxX,(bb.originX+bb.width/2)*scale-540)),y:Math.max(0,Math.min(maxY,(bb.originY+bb.height/2)*scale-960))});
-   }
-   if(n%3===0)logActivity('Person tracking: analysed frame '+(n+1)+' of '+count);
-  }
-  if(!pts.length){logActivity('No person detected; keeping a centered crop');return null}
-  const smooth=pts.map((p,i)=>{const a=pts.slice(Math.max(0,i-1),Math.min(pts.length,i+2));return {...p,x:a.reduce((s,q)=>s+q.x,0)/a.length,y:a.reduce((s,q)=>s+q.y,0)/a.length}});
-  logActivity('Person detected in '+pts.length+' samples; centering the subject in the Short');
-  return smooth;
- }catch(e){logActivity('Person tracking unavailable; using center crop: '+e.message);return null}
- finally{if(v){v.pause();v.removeAttribute('src');v.load()}if(url)URL.revokeObjectURL(url)}
-}
-function cropExpression(points,key){
- if(!points||!points.length)return key==='x'?'(iw-ow)/2':'(ih-oh)/2';
- let expr=points[points.length-1][key].toFixed(1);
- for(let i=points.length-2;i>=0;i--){const a=points[i],b=points[i+1],dt=Math.max(.01,b.t-a.t);expr='if(lt(t\\,'+b.t.toFixed(2)+' )\\,'+a[key].toFixed(1)+'+('+((b[key]-a[key]).toFixed(1))+')*(t-'+a.t.toFixed(2)+')/'+dt.toFixed(2)+'\\,'+expr+')'}
- return expr;
-}
-
-
 const say=s=>{$('status').textContent=s;logActivity(s)}, prog=n=>{$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%';$('liveBar').style.width=Math.max(0,Math.min(100,n))+'%';$('livePercent').textContent=Math.round(n)+'%'};
 function logActivity(message){const box=$('activityLog');if(!box)return;const row=document.createElement('div');row.className='logline';const time=document.createElement('span');time.className='logtime';time.textContent=new Date().toLocaleTimeString();row.append(time,document.createTextNode(message));box.append(row);box.scrollTop=box.scrollHeight}
 function setStage(n,title){$('phaseTitle').textContent=title;for(let i=1;i<=4;i++){const el=$('step'+i);el.classList.toggle('active',i===n);el.classList.toggle('done',i<n)}logActivity(title)}
@@ -191,9 +149,7 @@ async function encodeShort(s,index,f){
  const name='cut_'+index+'.mp4',sub='cut_'+index+'.srt';
  try{await f.deleteFile(name)}catch(_){}
  const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');
- const tracked=await detectPersonCrop(start,end);
- const cropX=cropExpression(tracked,'x'),cropY=cropExpression(tracked,'y');
- const videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:x=\\''+cropX+'\\':y=\\''+cropY+'\\',subtitles='+sub+':force_style=FontName=Arial\\\\,FontSize=22\\\\,PrimaryColour=&H00FFFFFF\\\\,OutlineColour=&H00000000\\\\,BorderStyle=1\\\\,Outline=2\\\\,Alignment=2\\\\,MarginV=140';
+ const videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,subtitles='+sub+':force_style=FontName=Arial\\\\,FontSize=22\\\\,PrimaryColour=&H00FFFFFF\\\\,OutlineColour=&H00000000\\\\,BorderStyle=1\\\\,Outline=2\\\\,Alignment=2\\\\,MarginV=140';
  const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';
  await f.writeFile(sub,new TextEncoder().encode(srt));
  ffmpegLog=[];
