@@ -47,6 +47,62 @@ const fileInput=$('videoFile'), player=$('player');
 let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null, audioContext=null, mediaSourceNode=null;
 
 let ffmpegLog=[];
+let faceDetectorPromise=null;
+async function getFaceDetector(){
+ if(!faceDetectorPromise){
+  faceDetectorPromise=(async()=>{
+   const {FilesetResolver,FaceDetector}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+   const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+   return FaceDetector.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'},runningMode:'IMAGE',minDetectionConfidence:0.45});
+  })().catch(e=>{faceDetectorPromise=null;throw e});
+ }
+ return faceDetectorPromise;
+}
+async function detectFaceTrack(start,end){
+ const duration=end-start, step=Math.max(0.75,duration/100), saved=player.currentTime, wasPaused=player.paused;
+ const detector=await getFaceDetector(), points=[];
+ try{
+  player.pause();
+  for(let t=start;t<end;t+=step){
+   if(Math.abs(player.currentTime-t)>0.08){
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>{cleanup();reject(Error('Timed out seeking video frame for face tracking.'))},10000);
+     const cleanup=()=>{clearTimeout(timer);player.removeEventListener('seeked',done);player.removeEventListener('error',fail)};
+     const done=()=>{cleanup();resolve()};
+     const fail=()=>{cleanup();reject(Error('Could not read a video frame for face tracking.'))};
+     player.addEventListener('seeked',done,{once:true});player.addEventListener('error',fail,{once:true});player.currentTime=t;
+    });
+   }
+   const result=detector.detect(player), detections=result.detections||[];
+   if(detections.length){
+    const best=detections.slice().sort((a,b)=>{
+     const A=a.boundingBox.width*a.boundingBox.height*(a.categories?.[0]?.score||1);
+     const B=b.boundingBox.width*b.boundingBox.height*(b.categories?.[0]?.score||1);return B-A;
+    })[0];
+    const b=best.boundingBox;
+    points.push({t:t-start,x:(b.originX+b.width/2)/player.videoWidth});
+   }
+   if(points.length%10===0)logActivity('Face tracking: analysed '+fmt(t-start)+' / '+fmt(duration));
+  }
+ }finally{
+  try{player.currentTime=saved}catch(_){}
+  if(!wasPaused)player.play().catch(()=>{});
+ }
+ if(!points.length)throw Error('No clear face was detected in this Short. Try a segment where the speaker’s face is visible.');
+ // Smooth small camera/detection jumps while preserving the speaker’s movement.
+ return points.map((p,i)=>({t:p.t,x:points.slice(Math.max(0,i-1),Math.min(points.length,i+2)).reduce((sum,q)=>sum+q.x,0)/points.slice(Math.max(0,i-1),Math.min(points.length,i+2)).length}));
+}
+function trackedCropExpression(points,scaledWidth){
+ const maxX=Math.max(0,scaledWidth-1080), positions=points.map(p=>({t:p.t,x:Math.max(0,Math.min(maxX,p.x*scaledWidth-540))}));
+ if(!positions.length)return 'iw/2-540';
+ let expr=positions[positions.length-1].x.toFixed(1);
+ for(let i=positions.length-2;i>=0;i--){
+  const boundary=((positions[i].t+positions[i+1].t)/2).toFixed(3);
+  expr='if(lt(t\\,'+boundary+')\\,'+positions[i].x.toFixed(1)+'\\,'+expr+')';
+ }
+ return expr;
+}
+
 const say=s=>{$('status').textContent=s;logActivity(s)}, prog=n=>{$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%';$('liveBar').style.width=Math.max(0,Math.min(100,n))+'%';$('livePercent').textContent=Math.round(n)+'%'};
 function logActivity(message){const box=$('activityLog');if(!box)return;const row=document.createElement('div');row.className='logline';const time=document.createElement('span');time.className='logtime';time.textContent=new Date().toLocaleTimeString();row.append(time,document.createTextNode(message));box.append(row);box.scrollTop=box.scrollHeight}
 function setStage(n,title){$('phaseTitle').textContent=title;for(let i=1;i<=4;i++){const el=$('step'+i);el.classList.toggle('active',i===n);el.classList.toggle('done',i<n)}logActivity(title)}
@@ -150,7 +206,18 @@ async function encodeShort(s,index,f){
  try{await f.deleteFile(name)}catch(_){}
  const safe=s.caption.value.replace(/\r?\n/g,' ').replace(/'/g,'’');
   // Avoid libass subtitles in this hosted FFmpeg build: it has no usable font provider, and force_style commas were parsed as separate filters. Keep MP4 rendering reliable; captions remain editable in the review card but are not burned into this export yet.
-  const videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920';
+  let videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920';
+  try{
+   if(!s.faceTrack){$('exportStatus').textContent='Detecting the speaker and centring the vertical crop…';logActivity('Starting local face tracking for Short '+(index+1));s.faceTrack=await detectFaceTrack(start,end);}
+   const scaledWidth=Math.max(1080,1920*player.videoWidth/player.videoHeight);
+   const xExpr=trackedCropExpression(s.faceTrack,scaledWidth);
+   videoFilter='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:x='+xExpr+':y=0';
+   logActivity('Face tracking ready: crop follows the detected speaker in Short '+(index+1));
+  }catch(trackError){
+   s.faceTrack=null;
+   $('exportStatus').textContent='Face tracking unavailable for Short '+(index+1)+': '+trackError.message+' Using centre crop instead.';
+   logActivity('Face tracking fallback: '+trackError.message);
+  }
  const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';
  await f.writeFile(sub,new TextEncoder().encode(srt));
  ffmpegLog=[];
