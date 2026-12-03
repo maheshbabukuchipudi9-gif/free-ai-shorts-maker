@@ -127,7 +127,8 @@ async function loadFFmpeg(){
   const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
   const coreURL=await toBlobURL(base+'/ffmpeg-core.js','text/javascript');
   const wasmURL=await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm');
-  const classWorkerURL=new URL('ffmpeg-worker.js',document.baseURI).href;\n  await instance.load({coreURL,wasmURL,classWorkerURL});
+  const classWorkerURL=new URL('ffmpeg-worker.js',document.baseURI).href;
+  await instance.load({coreURL,wasmURL,classWorkerURL});
   if(!instance.loaded)throw Error('FFmpeg initialisation finished but the engine is not ready.');
   ffmpeg=instance;logActivity('FFmpeg engine loaded and ready');return ffmpeg;
  }catch(e){ffmpeg=null;throw Error('Could not initialise FFmpeg WebAssembly: '+(e?.message||e)+'. Check that jsDelivr is accessible, then retry.')}
