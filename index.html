@@ -168,8 +168,8 @@ function findHighlights(){
 }
 function renderSuggestions(){
  const root=$('results');root.innerHTML='';if(!suggestions.length){root.innerHTML='<div class="empty">No suitable transcript windows found. Try a longer minimum duration or check the transcript.</div>';return}
- suggestions.forEach((s,i)=>{const card=document.createElement('article');card.className='clip';card.innerHTML='<div class="cliphead"><b>Suggested Short '+(i+1)+'</b><span class="tag">AI-assisted suggestion</span></div><div class="hint">Start <input aria-label="start time" type="number" step=".1" value="'+s.start.toFixed(1)+'" style="width:90px"> sec · End <input aria-label="end time" type="number" step=".1" value="'+s.end.toFixed(1)+'" style="width:90px"> sec</div><div class="actions"><button class="secondary preview">Create cut & preview</button><button class="secondary downloadOne">Download this MP4</button><label class="toggle"><input type="checkbox" checked> Include in ZIP</label></div><div class="cut-preview-wrap"><video class="cutPreview" controls playsinline preload="metadata"></video></div><div class="hint previewStatus">Cut preview has not been rendered yet.</div>';const inputs=card.querySelectorAll('input[type=number]');s.card=card;s.startInput=inputs[0];s.endInput=inputs[1];s.approve=card.querySelector('.actions input[type=checkbox]');s.previewVideo=card.querySelector('.cutPreview');s.previewStatus=card.querySelector('.previewStatus');s.previewButton=card.querySelector('.preview');s.downloadButton=card.querySelector('.downloadOne');s.previewButton.onclick=()=>renderOne(s,i,'preview');s.downloadButton.onclick=()=>renderOne(s,i,'download');root.append(card)});
- $('exportBtn').disabled=false;$('exportBtn').textContent='Download all approved Shorts as ZIP';$('exportStatus').textContent='Create a cut preview for each Short, or download one MP4 / all approved Shorts as a ZIP.';
+ suggestions.forEach((s,i)=>{const card=document.createElement('article');card.className='clip';card.innerHTML='<div class="cliphead"><b>Suggested Short '+(i+1)+'</b><span class="tag">AI-assisted suggestion</span></div><div class="hint">Start <input aria-label="start time" type="number" step=".1" value="'+s.start.toFixed(1)+'" style="width:90px"> sec · End <input aria-label="end time" type="number" step=".1" value="'+s.end.toFixed(1)+'" style="width:90px"> sec</div><div class="actions"><button class="secondary preview">Update preview</button><button class="secondary downloadOne">Download this MP4</button><label class="toggle"><input type="checkbox" checked> Include in ZIP</label></div><div class="cut-preview-wrap"><video class="cutPreview" controls playsinline preload="metadata"></video></div><div class="hint previewStatus">Cut preview has not been rendered yet.</div>';const inputs=card.querySelectorAll('input[type=number]');s.card=card;s.startInput=inputs[0];s.endInput=inputs[1];s.approve=card.querySelector('.actions input[type=checkbox]');s.previewVideo=card.querySelector('.cutPreview');s.previewStatus=card.querySelector('.previewStatus');s.previewButton=card.querySelector('.preview');s.downloadButton=card.querySelector('.downloadOne');s.previewButton.onclick=()=>renderOne(s,i,'preview');s.downloadButton.onclick=()=>renderOne(s,i,'download');root.append(card)});
+ $('exportBtn').disabled=false;$('exportBtn').textContent='Download all approved Shorts as ZIP';$('exportStatus').textContent='Automatically cutting and preparing previews for all suggested Shorts…';renderAllCutPreviews();
 }
 $('findBtn').addEventListener('click',findHighlights);
 async function loadFFmpeg(){
@@ -232,6 +232,16 @@ async function encodeShort(s,index,f){
  return new Uint8Array(data);
 }
 function saveBlob(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),300000)}
+async function renderAllCutPreviews(){
+ if(busy||!suggestions.length)return;
+ for(let i=0;i<suggestions.length;i++){
+  const s=suggestions[i];
+  $('exportStatus').textContent='Automatically rendering cut preview '+(i+1)+' of '+suggestions.length+'…';
+  try{await renderOne(s,i,'preview');}
+  catch(e){console.error(e);s.previewStatus.textContent='Preview failed: '+e.message;}
+ }
+ $('exportStatus').textContent='All suggested Shorts have been cut. Review each preview, adjust timestamps if needed, then download individually or as a ZIP.';
+}
 async function renderOne(s,index,mode){
  if(busy)return;busy=true;s.previewButton.disabled=true;s.downloadButton.disabled=true;
  try{
@@ -239,7 +249,7 @@ async function renderOne(s,index,mode){
   const f=await prepareEncoder();const data=await encodeShort(s,index,f);
   if(mode==='preview'){
    const old=s.previewVideo.dataset.url;if(old)URL.revokeObjectURL(old);
-   const url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));s.previewVideo.dataset.url=url;s.previewVideo.src=url;s.previewVideo.load();s.previewStatus.textContent='Rendered cut preview · '+fmt(Number(s.endInput.value)-Number(s.startInput.value));s.previewVideo.scrollIntoView({behavior:'smooth',block:'nearest'});await s.previewVideo.play().catch(()=>{});
+   const url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));s.previewVideo.dataset.url=url;s.previewVideo.src=url;s.previewVideo.load();s.previewStatus.textContent='Rendered cut preview · '+fmt(Number(s.endInput.value)-Number(s.startInput.value));s.previewVideo.pause();
    logActivity('Rendered actual cut preview for Short '+(index+1));$('exportStatus').textContent='Cut preview ready. This preview is the rendered output, not the original uploaded video.';
   }else{saveBlob(new Blob([data],{type:'video/mp4'}),'ai-short-'+(index+1)+'.mp4');$('exportStatus').textContent='Short '+(index+1)+' MP4 downloaded.';logActivity('Downloaded individual MP4 Short '+(index+1))}
  }catch(e){console.error(e);$('exportStatus').textContent='Short '+(index+1)+' failed: '+e.message;logActivity('Short '+(index+1)+' error: '+e.message)}
