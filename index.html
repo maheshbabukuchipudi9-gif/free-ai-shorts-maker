@@ -203,11 +203,25 @@ async function loadFFmpeg(){
   const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
   const coreURL=await toBlobURL(base+'/ffmpeg-core.js','text/javascript');
   const wasmURL=await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm');
-  // Use the official FFmpeg 0.12 module worker from the same CDN package as the imported FFmpeg class.
-  // The repository's former custom worker did not implement the complete FFmpeg 0.12 worker protocol.
-  const classWorkerURL='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js';
-  await instance.load({coreURL,wasmURL,classWorkerURL});
-  if(!instance.loaded)throw Error('FFmpeg initialisation finished but the engine is not ready.');
+  // FFmpeg's package worker must be created from this page's origin. A direct
+  // jsDelivr worker URL is blocked by browsers on GitHub Pages (cross-origin Worker).
+  // Fetch the official worker source, rewrite its two module imports to absolute
+  // CDN URLs, then create a same-origin-compatible Blob module worker.
+  const workerSourceURL='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js';
+  const workerResponse=await fetch(workerSourceURL,{mode:'cors',cache:'force-cache'});
+  if(!workerResponse.ok)throw Error('Could not download the FFmpeg worker file (HTTP '+workerResponse.status+').');
+  let workerSource=await workerResponse.text();
+  const workerBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/';
+  workerSource=workerSource
+    .replaceAll('"./const.js"','"'+workerBase+'const.js"')
+    .replaceAll("'./const.js'","'"+workerBase+"const.js'")
+    .replaceAll('"./errors.js"','"'+workerBase+'errors.js"')
+    .replaceAll("'./errors.js'","'"+workerBase+"errors.js'");
+  const workerBlobURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+  try{
+   await instance.load({coreURL,wasmURL,classWorkerURL:workerBlobURL});
+   if(!instance.loaded)throw Error('FFmpeg initialisation finished but the engine is not ready.');
+  }finally{URL.revokeObjectURL(workerBlobURL)}
   ffmpeg=instance;logActivity('FFmpeg engine loaded and ready');return ffmpeg;
  }catch(e){ffmpeg=null;throw Error('Could not initialise FFmpeg WebAssembly: '+(e?.message||e)+'. Check that jsDelivr is accessible, then retry.')}
 }
