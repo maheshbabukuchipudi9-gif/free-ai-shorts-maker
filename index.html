@@ -199,23 +199,23 @@ function findHighlights(){
  const windows=[];for(let i=0;i<transcriptChunks.length;i++){const first=transcriptChunks[i];let end=i+1;while(end<transcriptChunks.length&&transcriptChunks[end].end-first.start<max)end++;const group=transcriptChunks.slice(i,end);const text=group.map(x=>x.text).join(' ');const duration=group[group.length-1].end-first.start;if(duration<min)continue;const words=text.trim().split(/\s+/).length;const emph=(text.match(/[!?।]/g)||[]).length;const cues=(text.match(/\b(important|why|how|because|truth|problem|reason|listen|చూడండి|ఎందుకు|ఎలా|కారణం|ముఖ్యం|నిజం|ప్రశ్న|సమాధానం)\b/gi)||[]).length;const density=words/Math.max(1,duration);const score=density*2+emph*1.5+cues*2;windows.push({start:Math.max(0,first.start-1),end:Math.min(player.duration,group[group.length-1].end+1),text,score})}
  windows.sort((a,b)=>b.score-a.score);suggestions=[];for(const w of windows){if(suggestions.length>=limit)break;if(suggestions.every(s=>w.end<s.start+10||w.start>s.end+10))suggestions.push(w)}suggestions.sort((a,b)=>a.start-b.start);logActivity('Created '+suggestions.length+' highlight candidates from transcript timestamps');renderSuggestions();
 }
-function seoClean(text){return String(text||'').replace(/\\s+/g,' ').replace(/^[\\s.,!?।-]+|[\\s.,!?।-]+$/g,'').trim()}
+function seoClean(text){return String(text||'').replace(/\s+/g,' ').replace(/^[\s.,!?।-]+|[\s.,!?।-]+$/g,'').trim()}
 function seoHashtags(text,platform){
- const words=(String(text||'').match(/[\\p{L}\\p{N}]{3,}/gu)||[]),seen=new Set(),out=[];
- for(const w of words){const k=w.toLocaleLowerCase();if(seen.has(k)||w.length>24)continue;seen.add(k);out.push('#'+w.replace(/[^\\p{L}\\p{N}_]/gu,''));if(out.length>=6)break}
+ const words=(String(text||'').match(/[\p{L}\p{N}]{3,}/gu)||[]),seen=new Set(),out=[];
+ for(const w of words){const k=w.toLocaleLowerCase();if(seen.has(k)||w.length>24)continue;seen.add(k);out.push('#'+w.replace(/[^\p{L}\p{N}_]/gu,''));if(out.length>=6)break}
  const base=['#shorts','#viral','#trending'];if(platform==='youtube')base.unshift('#youtubeshorts');if(platform==='instagram')base.unshift('#reels','#instagramreels');if(platform==='facebook')base.unshift('#facebookreels');if(platform==='tiktok')base.unshift('#fyp','#tiktok');
  for(const tag of base)if(out.length<10&&!out.includes(tag))out.push(tag);
  return out.join(' ');
 }
 function makeSeo(s,platform){
- const raw=seoClean(s.text),sentence=(raw.split(/(?<=[.!?।])\\s+/)[0]||raw),maxTitle=platform==='youtube'?90:platform==='tiktok'?80:100;
- let title=sentence.split(/\\s+/).slice(0,14).join(' ');if(title.length>maxTitle)title=title.slice(0,maxTitle-1).replace(/\\s+\\S*$/,'')+'…';
+ const raw=seoClean(s.text),sentence=(raw.split(/(?<=[.!?।])\s+/)[0]||raw),maxTitle=platform==='youtube'?90:platform==='tiktok'?80:100;
+ let title=sentence.split(/\s+/).slice(0,14).join(' ');if(title.length>maxTitle)title=title.slice(0,maxTitle-1).replace(/\s+\S*$/,'')+'…';
  if(!title)title=platform==='youtube'?'Important moment from this video':'A key moment worth watching';
  const hashtags=seoHashtags(raw,platform);
  const desc=platform==='youtube'
-  ? title+'\\n\\nWatch this important moment from the full video.\\n\\n'+raw.slice(0,420)+'\\n\\nFollow/subscribe for more videos.\\n'+hashtags
-  : title+'\\n\\n'+raw.slice(0,260)+'\\n\\n'+hashtags;
- const tokens=(raw.match(/[\\p{L}\\p{N}]{3,}/gu)||[]),freq=new Map();for(const w of tokens){const k=w.toLocaleLowerCase();if(!freq.has(k))freq.set(k,w)}
+  ? title+'\n\nWatch this important moment from the full video.\n\n'+raw.slice(0,420)+'\n\nFollow/subscribe for more videos.\n'+hashtags
+  : title+'\n\n'+raw.slice(0,260)+'\n\n'+hashtags;
+ const tokens=(raw.match(/[\p{L}\p{N}]{3,}/gu)||[]),freq=new Map();for(const w of tokens){const k=w.toLocaleLowerCase();if(!freq.has(k))freq.set(k,w)}
  const keywords=[...freq.values()].slice(0,18).join(', ');
  return {title,description:desc,hashtags,keywords};
 }
