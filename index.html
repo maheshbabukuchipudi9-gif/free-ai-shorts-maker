@@ -140,8 +140,8 @@ function createWhisperWorker(){
   'self.onmessage=async(event)=>{const m=event.data||{};try{',
   "if(m.type==='init'){if(!asr){self.postMessage({type:'status',message:'Loading Whisper inside background worker…'});asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:p=>{if(p.status==='progress')self.postMessage({type:'download',progress:p.progress})}})}self.postMessage({type:'ready'})}",
   "else if(m.type==='transcribe'){if(!asr)throw new Error('Whisper worker is not ready.');const options={sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3};if(m.language&&m.language!=='auto')options.language=m.language;const result=await asr(new Float32Array(m.audio),options);self.postMessage({type:'result',id:m.id,result})}",
-  "}catch(error){self.postMessage({type:'error',id:m.id,message:error?.message||String(error)})}};"
- ].join('\\n');
+  "}catch(error){self.postMessage({type:'error',id:m.id??(m.type==='init'?'ready':null),message:error?.message||String(error)})}};"
+ ].join('\n');
  const blob=new Blob([source],{type:'text/javascript'});whisperWorkerUrl=URL.createObjectURL(blob);whisperWorker=new Worker(whisperWorkerUrl,{type:'module'});
  whisperWorker.onmessage=({data})=>{if(data.type==='status')say(data.message);else if(data.type==='download')say('Downloading speech model: '+Math.round((data.progress||0)*100)+'%');else if(data.type==='ready'){const p=whisperPending.get('ready');if(p){whisperPending.delete('ready');p.resolve()}}else if(data.type==='result'||data.type==='error'){const p=whisperPending.get(data.id);if(p){whisperPending.delete(data.id);data.type==='error'?p.reject(Error(data.message)):p.resolve(data.result)}}};
  whisperWorker.onerror=(e)=>{for(const [id,p] of whisperPending){p.reject(Error(e.message||'Whisper worker failed.'));whisperPending.delete(id)}};
