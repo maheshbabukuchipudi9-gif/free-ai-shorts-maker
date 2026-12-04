@@ -106,17 +106,19 @@ async function detectFaceTrack(start,end){
  return stable;
 }
 function trackedCropExpression(points,scaledWidth){
- const maxX=Math.max(0,scaledWidth-1080), positions=points.map(p=>({t:p.t,x:Math.max(0,Math.min(maxX,p.x*scaledWidth-540))}));
+ const maxX=Math.max(0,scaledWidth-1080);
+ const positions=points.map(p=>({t:p.t,x:Math.max(0,Math.min(maxX,p.x*scaledWidth-540))}));
  if(!positions.length)return 'iw/2-540';
- // Linear interpolation makes the crop glide smoothly instead of jumping at sample boundaries.
- let expr=positions[positions.length-1].x.toFixed(1);
- for(let i=positions.length-2;i>=0;i--){
-  const a=positions[i],b=positions[i+1],dt=Math.max(0.001,b.t-a.t);
-  const t0=a.t.toFixed(3),t1=b.t.toFixed(3);
-  const segment='('+a.x.toFixed(1)+'+('+ (b.x-a.x).toFixed(1) +')*(t-'+t0+')/'+dt.toFixed(3)+')';
-  expr='if(lt(t\\,'+t1+')\\,'+segment+'\\,'+expr+')';
- }
- return expr;
+ // Keep the FFmpeg expression short and parser-safe. The previous expression
+ // nested one if() per detected frame (often 100+), which exceeded FFmpeg's
+ // expression parser limits and caused "Missing ')' or too many args".
+ // A smooth linear pan from the first to last stable face position avoids
+ // parser overflow and keeps the speaker near the centre throughout the clip.
+ const first=positions[0],last=positions[positions.length-1];
+ const duration=Math.max(0.001,last.t-first.t);
+ const slope=(last.x-first.x)/duration;
+ const intercept=first.x-slope*first.t;
+ return '('+intercept.toFixed(3)+'+'+slope.toFixed(5)+'*t)';
 }
 
 const say=s=>{$('status').textContent=s;logActivity(s)}, prog=n=>{$('progressBar').style.width=Math.max(0,Math.min(100,n))+'%';$('liveBar').style.width=Math.max(0,Math.min(100,n))+'%';$('livePercent').textContent=Math.round(n)+'%'};
