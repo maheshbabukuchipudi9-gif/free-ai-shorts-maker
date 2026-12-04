@@ -204,7 +204,7 @@ async function prepareEncoder(){
 async function encodeShort(s,index,f){
  const start= Math.max(0,Number(s.startInput.value)), end=Math.min(player.duration,Number(s.endInput.value));
  if(!(end>start))throw Error('Short '+(index+1)+' has an invalid end time.');
- const name='cut_'+index+'.mp4',sub='cut_'+index+'.srt';
+ const name='cut_'+index+'.mp4';
  try{await f.deleteFile(name)}catch(_){}
  
   // Avoid libass subtitles in this hosted FFmpeg build: it has no usable font provider, and force_style commas were parsed as separate filters. Keep MP4 rendering reliable; captions remain editable in the review card but are not burned into this export yet.
@@ -220,8 +220,6 @@ async function encodeShort(s,index,f){
    $('exportStatus').textContent='Face tracking unavailable for Short '+(index+1)+': '+trackError.message+' Using centre crop instead.';
    logActivity('Face tracking fallback: '+trackError.message);
   }
- const srt='1\n00:00:00,000 --> '+new Date((end-start)*1000).toISOString().slice(11,23).replace('.',',')+'\n'+safe+'\n';
- await f.writeFile(sub,new TextEncoder().encode(srt));
  ffmpegLog=[];
  const code=await f.exec(['-y','-ss',String(start),'-i','source_input','-t',String(end-start),'-map','0:v:0','-map','0:a:0?','-vf',videoFilter,'-c:v','libx264','-preset','ultrafast','-crf','25','-c:a','aac','-b:a','128k','-movflags','+faststart','-f','mp4',name]);
  if(code!==0){const detail=ffmpegLog.slice(-10).join(' | ');throw Error('FFmpeg render failed (exit '+code+'). '+(detail||'No FFmpeg diagnostic was returned.'))}
@@ -252,7 +250,7 @@ async function renderOne(s,index,mode){
    const url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));s.previewVideo.dataset.url=url;s.previewVideo.src=url;s.previewVideo.load();s.previewStatus.textContent='Rendered cut preview · '+fmt(Number(s.endInput.value)-Number(s.startInput.value));s.previewVideo.pause();
    logActivity('Rendered actual cut preview for Short '+(index+1));$('exportStatus').textContent='Cut preview ready. This preview is the rendered output, not the original uploaded video.';
   }else{saveBlob(new Blob([data],{type:'video/mp4'}),'ai-short-'+(index+1)+'.mp4');$('exportStatus').textContent='Short '+(index+1)+' MP4 downloaded.';logActivity('Downloaded individual MP4 Short '+(index+1))}
- }catch(e){console.error(e);$('exportStatus').textContent='Short '+(index+1)+' failed: '+e.message;logActivity('Short '+(index+1)+' error: '+e.message)}
+ }catch(e){console.error(e);s.previewStatus.textContent='Cut preview failed: '+e.message;$('exportStatus').textContent='Short '+(index+1)+' failed: '+e.message;logActivity('Short '+(index+1)+' error: '+e.message)}
  finally{busy=false;s.previewButton.disabled=false;s.downloadButton.disabled=false}
 }
 $('exportBtn').addEventListener('click',async()=>{
