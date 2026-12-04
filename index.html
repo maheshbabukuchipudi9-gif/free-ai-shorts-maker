@@ -42,10 +42,10 @@
 
 </div>
 <script type="module">
-let pipelineFactory=null;
+let whisperWorker=null, whisperWorkerUrl=null, whisperRequestId=0, whisperPending=new Map();
 const $=id=>document.getElementById(id);
 const fileInput=$('videoFile'), player=$('player');
-let file=null, transcriptChunks=[], suggestions=[], transcriber=null, ffmpeg=null, busy=false, objectUrl=null, audioContext=null, mediaSourceNode=null;
+let file=null, transcriptChunks=[], suggestions=[], ffmpeg=null, busy=false, objectUrl=null, audioContext=null, mediaSourceNode=null;
 
 let ffmpegLog=[];
 let faceDetectorPromise=null;
@@ -132,7 +132,23 @@ fileInput.addEventListener('change',async()=>{
  try{await new Promise((res,rej)=>{player.onloadedmetadata=res;player.onerror=()=>rej(Error('Browser cannot read this video.'))});$('fileInfo').textContent+=' · '+fmt(player.duration);say('Video ready. Start AI analysis.')}catch(e){say(e.message);$('analyseBtn').disabled=true}
 });
 function resample(input,fromRate,toRate){if(fromRate===toRate)return input;const ratio=fromRate/toRate,len=Math.floor(input.length/ratio),out=new Float32Array(len);for(let i=0;i<len;i++){const pos=i*ratio,idx=Math.floor(pos),frac=pos-idx;out[i]=(input[idx]||0)*(1-frac)+(input[idx+1]||0)*frac}return out}
-async function loadModel(){if(transcriber)return;setStage(2,'Loading multilingual Whisper model');say('Loading speech-recognition library…');if(!pipelineFactory){const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');mod.env.allowLocalModels=false;mod.env.useBrowserCache=true;pipelineFactory=mod.pipeline}say('Downloading multilingual Whisper model (first use only)…');transcriber=await pipelineFactory('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:p=>{if(p.status==='progress')say('Downloading speech model: '+Math.round(p.progress)+'%')}})}
+function createWhisperWorker(){
+ const source = [
+  "import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';",
+  'env.allowLocalModels=false; env.useBrowserCache=true;',
+  'let asr=null;',
+  'self.onmessage=async(event)=>{const m=event.data||{};try{',
+  "if(m.type==='init'){if(!asr){self.postMessage({type:'status',message:'Loading Whisper inside background worker…'});asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:p=>{if(p.status==='progress')self.postMessage({type:'download',progress:p.progress})}})}self.postMessage({type:'ready'})}",
+  "else if(m.type==='transcribe'){if(!asr)throw new Error('Whisper worker is not ready.');const options={sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3};if(m.language&&m.language!=='auto')options.language=m.language;const result=await asr(new Float32Array(m.audio),options);self.postMessage({type:'result',id:m.id,result})}",
+  "}catch(error){self.postMessage({type:'error',id:m.id,message:error?.message||String(error)})}};"
+ ].join('\\n');
+ const blob=new Blob([source],{type:'text/javascript'});whisperWorkerUrl=URL.createObjectURL(blob);whisperWorker=new Worker(whisperWorkerUrl,{type:'module'});
+ whisperWorker.onmessage=({data})=>{if(data.type==='status')say(data.message);else if(data.type==='download')say('Downloading speech model: '+Math.round((data.progress||0)*100)+'%');else if(data.type==='ready'){const p=whisperPending.get('ready');if(p){whisperPending.delete('ready');p.resolve()}}else if(data.type==='result'||data.type==='error'){const p=whisperPending.get(data.id);if(p){whisperPending.delete(data.id);data.type==='error'?p.reject(Error(data.message)):p.resolve(data.result)}}};
+ whisperWorker.onerror=(e)=>{for(const [id,p] of whisperPending){p.reject(Error(e.message||'Whisper worker failed.'));whisperPending.delete(id)}};
+}
+function workerMessage(message,key){return new Promise((resolve,reject)=>{whisperPending.set(key,{resolve,reject});whisperWorker.postMessage(message,message.audio?[message.audio]:[])})}
+async function loadModel(){if(whisperWorker)return;setStage(2,'Loading multilingual Whisper in background worker');say('Starting Whisper in a background worker so the page remains responsive…');createWhisperWorker();await workerMessage({type:'init'},'ready')}
+async function transcribeInWorker(audio,language){const id=++whisperRequestId;const copy=new Float32Array(audio);return workerMessage({type:'transcribe',id,audio:copy.buffer,language},id)}
 async function analyse(){
  if(!file||busy)return;busy=true;$('analyseBtn').disabled=true;$('findBtn').disabled=true;transcriptChunks=[];prog(0);
  try{
@@ -160,7 +176,7 @@ async function analyse(){
    const start=n*24,part=audioSamples.subarray(n*chunkSize,Math.min(audioSamples.length,(n+1)*chunkSize));
    say('Whisper is recognising speech in audio segment '+(n+1)+' of '+total+'…');
    logActivity('Whisper transcription segment '+(n+1)+' / '+total+' starting at '+fmt(start));
-   const asrOptions={sampling_rate:16000,return_timestamps:true,chunk_length_s:20,stride_length_s:3};if(selectedLanguage!=='auto')asrOptions.language=selectedLanguage;const out=await transcriber(part,asrOptions);
+   const out=await transcribeInWorker(part,selectedLanguage);
    const chunks=out.chunks?.length?out.chunks:[{timestamp:[0,part.length/16000],text:out.text}];
    for(const ch of chunks){const ts=ch.timestamp||[0,part.length/16000];if(ch.text?.trim())transcriptChunks.push({start:start+(ts[0]||0),end:start+(ts[1]||part.length/16000),text:ch.text.trim()})}
    prog(35+((n+1)/total)*65);
