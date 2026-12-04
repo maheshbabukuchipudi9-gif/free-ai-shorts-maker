@@ -33,7 +33,7 @@
 <div class="steps"><div class="step" id="step1">1 · Upload</div><div class="step" id="step2">2 · Transcribe</div><div class="step" id="step3">3 · Highlights</div><div class="step" id="step4">4 · MP4 render</div></div>
 <div class="workspace"><div class="monitor"><b>Video preview</b> <span class="livebadge"><span class="dot"></span>LOCAL</span><video id="player" playsinline preload="metadata" controls></video><div class="hint" id="playbackInfo">Upload a video to preview it here.</div></div>
 <div class="activity"><b id="phaseTitle">Waiting for video</b><div class="wideprogress"><div class="bar" id="liveBar"></div></div><div class="hint" id="livePercent">0%</div><div class="log" id="activityLog"><div class="logline">Choose a video to begin…</div></div></div></div>
-<h2>4. Review and approve your Shorts</h2><div class="sub">Each clip has its own timestamps, preview and approval checkbox. Captions are disabled.</div>
+<h2>4. Review and approve your Shorts</h2><div class="sub">Each clip has its own timestamps and preview. Captions are disabled.</div>
 <div id="results"><div class="empty">AI-suggested moments will appear here after analysis.</div></div>
 <div class="actions"><button id="exportBtn" class="success" disabled>Export approved clips as MP4</button></div>
 <div class="progress"><div class="bar" id="exportBar"></div></div><div class="status" id="exportStatus"></div>
@@ -201,8 +201,8 @@ function findHighlights(){
 }
 function renderSuggestions(){
  const root=$('results');root.innerHTML='';if(!suggestions.length){root.innerHTML='<div class="empty">No suitable transcript windows found. Try a longer minimum duration or check the transcript.</div>';return}
- suggestions.forEach((s,i)=>{const card=document.createElement('article');card.className='clip';card.innerHTML='<div class="cliphead"><b>Suggested Short '+(i+1)+'</b><span class="tag">AI-assisted suggestion</span></div><div class="hint">Start <input aria-label="start time" type="number" step=".1" value="'+s.start.toFixed(1)+'" style="width:90px"> sec · End <input aria-label="end time" type="number" step=".1" value="'+s.end.toFixed(1)+'" style="width:90px"> sec</div><div class="actions"><button class="secondary preview">Update preview</button><button class="secondary downloadOne">Download this MP4</button><label class="toggle"><input type="checkbox" checked> Include in ZIP</label></div><div class="cut-preview-wrap"><video class="cutPreview" controls playsinline preload="metadata"></video></div><div class="hint previewStatus">Cut preview has not been rendered yet.</div>';const inputs=card.querySelectorAll('input[type=number]');s.card=card;s.startInput=inputs[0];s.endInput=inputs[1];s.approve=card.querySelector('.actions input[type=checkbox]');s.previewVideo=card.querySelector('.cutPreview');s.previewStatus=card.querySelector('.previewStatus');s.previewButton=card.querySelector('.preview');s.downloadButton=card.querySelector('.downloadOne');s.previewButton.onclick=()=>renderOne(s,i,'preview');s.downloadButton.onclick=()=>renderOne(s,i,'download');root.append(card)});
- $('exportBtn').disabled=false;$('exportBtn').textContent='Download all approved Shorts as ZIP';$('exportStatus').textContent='Automatically cutting and preparing previews for all suggested Shorts…';renderAllCutPreviews();
+ suggestions.forEach((s,i)=>{const card=document.createElement('article');card.className='clip';card.innerHTML='<div class="cliphead"><b>Suggested Short '+(i+1)+'</b><span class="tag">AI-assisted suggestion</span></div><div class="hint">Start <input aria-label="start time" type="number" step=".1" value="'+s.start.toFixed(1)+'" style="width:90px"> sec · End <input aria-label="end time" type="number" step=".1" value="'+s.end.toFixed(1)+'" style="width:90px"> sec</div><div class="actions"><button class="secondary preview">Update preview</button><button class="secondary downloadOne">Download this MP4</button></div><div class="cut-preview-wrap"><video class="cutPreview" controls playsinline preload="metadata"></video></div><div class="hint previewStatus">Cut preview has not been rendered yet.</div>';const inputs=card.querySelectorAll('input[type=number]');s.card=card;s.startInput=inputs[0];s.endInput=inputs[1];s.previewVideo=card.querySelector('.cutPreview');s.previewStatus=card.querySelector('.previewStatus');s.previewButton=card.querySelector('.preview');s.downloadButton=card.querySelector('.downloadOne');s.previewButton.onclick=()=>renderOne(s,i,'preview');s.downloadButton.onclick=()=>renderOne(s,i,'download');root.append(card)});
+ $('exportBtn').disabled=false;$('exportBtn').textContent='Download all Shorts as ZIP';$('exportStatus').textContent='Automatically cutting and preparing previews for all suggested Shorts…';renderAllCutPreviews();
 }
 $('findBtn').addEventListener('click',findHighlights);
 async function loadFFmpeg(){
@@ -290,7 +290,7 @@ async function renderAllCutPreviews(){
  }
  $('exportStatus').textContent=failed
   ? 'Preview rendering failed for '+failed+' of '+suggestions.length+' Shorts. Read the error shown under each failed preview.'
-  : 'All '+suggestions.length+' cut previews are ready. Play each preview, then download individually or export approved Shorts as ZIP.';
+  : 'All '+suggestions.length+' cut previews are ready. Play each preview, then download individually or export all Shorts as ZIP.';
 }
 async function renderOne(s,index,mode){
  if(busy)return;busy=true;s.previewButton.disabled=true;s.downloadButton.disabled=true;
@@ -306,8 +306,8 @@ async function renderOne(s,index,mode){
  finally{busy=false;s.previewButton.disabled=false;s.downloadButton.disabled=false}
 }
 $('exportBtn').addEventListener('click',async()=>{
- if(busy||!file)return;const chosen=suggestions.map((s,i)=>({s,i})).filter(x=>x.s.approve?.checked);
- if(!chosen.length){$('exportStatus').textContent='Select at least one Short to include in the ZIP.';return}
+ if(busy||!file)return;const chosen=suggestions.map((s,i)=>({s,i}));
+ if(!chosen.length){$('exportStatus').textContent='No Shorts are available to export.';return}
  busy=true;$('exportBtn').disabled=true;
  try{
   $('exportStatus').textContent='Loading ZIP builder…';
@@ -319,7 +319,7 @@ $('exportBtn').addEventListener('click',async()=>{
   }
   $('exportStatus').textContent='Packing '+chosen.length+' validated MP4 files into one ZIP…';
   const blob=await zip.generateAsync({type:'blob',compression:'STORE'},p=>{prog(90+p.percent*.1)});
-  saveBlob(blob,'ai-shorts-approved.zip');prog(100);$('phaseTitle').textContent='All approved Shorts ready';$('exportStatus').textContent=chosen.length+' validated MP4 files downloaded together in one ZIP. You can also download each Short individually.';logActivity('ZIP download started with '+chosen.length+' MP4 clips');
+  saveBlob(blob,'ai-shorts-approved.zip');prog(100);$('phaseTitle').textContent='All Shorts ready';$('exportStatus').textContent=chosen.length+' MP4 files downloaded together in one ZIP. You can also download each Short individually.';logActivity('ZIP download started with '+chosen.length+' MP4 clips');
  }catch(e){console.error(e);$('exportStatus').textContent='Batch export stopped: '+e.message+'. No invalid output was added to the ZIP.';logActivity('Batch export error: '+e.message)}
  finally{busy=false;$('exportBtn').disabled=false}
 });
