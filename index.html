@@ -60,7 +60,7 @@ async function getFaceDetector(){
  return faceDetectorPromise;
 }
 async function detectFaceTrack(start,end){
- const duration=end-start, step=Math.max(0.75,duration/100), saved=player.currentTime, wasPaused=player.paused;
+ const duration=end-start, step=Math.max(0.25,duration/180), saved=player.currentTime, wasPaused=player.paused;
  const detector=await getFaceDetector(), points=[];
  try{
   player.pause();
@@ -90,16 +90,31 @@ async function detectFaceTrack(start,end){
   if(!wasPaused)player.play().catch(()=>{});
  }
  if(!points.length)throw Error('No clear face was detected in this Short. Try a segment where the speaker’s face is visible.');
- // Smooth small camera/detection jumps while preserving the speaker’s movement.
- return points.map((p,i)=>({t:p.t,x:points.slice(Math.max(0,i-1),Math.min(points.length,i+2)).reduce((sum,q)=>sum+q.x,0)/points.slice(Math.max(0,i-1),Math.min(points.length,i+2)).length}));
+ // Smooth detections over a wider time window and limit sudden crop jumps.
+ // Missing detections are bridged by interpolation between neighbouring samples.
+ const smoothed=points.map((p,i)=>{
+  const window=points.slice(Math.max(0,i-3),Math.min(points.length,i+4));
+  return {t:p.t,x:window.reduce((sum,q)=>sum+q.x,0)/window.length};
+ });
+ const stable=[];
+ for(const p of smoothed){
+  if(!stable.length){stable.push(p);continue;}
+  const prev=stable[stable.length-1],dt=Math.max(0.001,p.t-prev.t);
+  const maxMove=0.22*dt; // max horizontal tracking speed in source-frame widths per second
+  stable.push({t:p.t,x:Math.max(prev.x-maxMove,Math.min(prev.x+maxMove,p.x))});
+ }
+ return stable;
 }
 function trackedCropExpression(points,scaledWidth){
  const maxX=Math.max(0,scaledWidth-1080), positions=points.map(p=>({t:p.t,x:Math.max(0,Math.min(maxX,p.x*scaledWidth-540))}));
  if(!positions.length)return 'iw/2-540';
+ // Linear interpolation makes the crop glide smoothly instead of jumping at sample boundaries.
  let expr=positions[positions.length-1].x.toFixed(1);
  for(let i=positions.length-2;i>=0;i--){
-  const boundary=((positions[i].t+positions[i+1].t)/2).toFixed(3);
-  expr='if(lt(t\\,'+boundary+')\\,'+positions[i].x.toFixed(1)+'\\,'+expr+')';
+  const a=positions[i],b=positions[i+1],dt=Math.max(0.001,b.t-a.t);
+  const t0=a.t.toFixed(3),t1=b.t.toFixed(3);
+  const segment='('+a.x.toFixed(1)+'+('+ (b.x-a.x).toFixed(1) +')*(t-'+t0+')/'+dt.toFixed(3)+')';
+  expr='if(lt(t\\,'+t1+')\\,'+segment+'\\,'+expr+')';
  }
  return expr;
 }
